@@ -3,10 +3,11 @@
 //! adapter's types and the column/wrapping helpers live in the parent
 //! `ansi` module.
 
-use super::{AnsiAdapter, AnsiError, AnsiWalker, RenderAnsiCustom, visible_len, write_wrapped};
+use super::{AnsiAdapter, AnsiError, AnsiWalker, RenderAnsiCustom, visible_len};
 use crate::ansi_style::Color;
 use crate::node::{AlertKind, Node, TableAlignment};
 
+// [spec:mw:req:bun-ink.overflow]
 impl<R> AnsiAdapter<R> {
     pub(super) fn write_block<Ext>(
         &self,
@@ -47,7 +48,7 @@ impl<R> AnsiAdapter<R> {
                 self.write_code_block(info.as_deref(), literal, out)
             }
             Node::MathBlock { math, .. } => {
-                out.push_str(math);
+                self.write_text(math, out);
                 out.push_str("\n\n");
             }
             Node::ThematicBreak { .. } => self.write_thematic_break(out),
@@ -126,11 +127,7 @@ impl<R> AnsiAdapter<R> {
     {
         let mut buf = String::new();
         self.write_inlines(children, &mut buf)?;
-        if let Some(w) = self.options.width {
-            write_wrapped(&buf, 0, w, out);
-        } else {
-            out.push_str(&buf);
-        }
+        self.write_text(&buf, out);
         out.push_str("\n\n");
         Ok(())
     }
@@ -157,14 +154,10 @@ impl<R> AnsiAdapter<R> {
         style.push('m');
         let mut text = String::new();
         self.write_inlines(children, &mut text)?;
-        out.push_str(&style);
-        out.push_str(&text);
-        out.push_str("\x1b[0m\n");
+        self.write_text(&format!("{style}{text}\x1b[0m"), out);
+        out.push('\n');
         if level == 1 {
-            let width = self
-                .options
-                .width
-                .unwrap_or_else(|| visible_len(&text).max(1));
+            let width = self.width().unwrap_or_else(|| visible_len(&text).max(1));
             let bar_width = visible_len(&text).min(width);
             out.push_str(&style);
             for _ in 0..bar_width {
@@ -184,7 +177,7 @@ impl<R> AnsiAdapter<R> {
     where
         R: RenderAnsiCustom<Ext>,
     {
-        let buf = self.block_buffer(children)?;
+        let buf = self.indented(2, || self.block_buffer(children))?;
         for line in buf.split_inclusive('\n') {
             if line == "\n" {
                 out.push_str("\x1b[2m│\x1b[0m\n");
@@ -215,7 +208,7 @@ impl<R> AnsiAdapter<R> {
             } else {
                 "  • ".to_string()
             };
-            let body = self.list_item_body(child)?;
+            let body = self.indented(visible_len(&prefix), || self.list_item_body(child))?;
             let mut first = true;
             for line in body.split_inclusive('\n') {
                 if first {
@@ -311,33 +304,23 @@ impl<R> AnsiAdapter<R> {
     fn write_fenced_literal(&self, lang: Option<&str>, literal: &str, out: &mut String) {
         if let Some(lang) = lang {
             out.push_str("\x1b[2m");
-            out.push_str(lang);
+            self.write_text(lang, out);
             out.push_str("\x1b[0m\n");
         }
         let band = format!("\x1b[{}m", self.sgr_color(Color::Palette(236), true));
-        for line in literal.split_inclusive('\n') {
+        let mut wrapped = String::new();
+        self.indented(2, || self.write_text(literal, &mut wrapped));
+        for line in wrapped.split_terminator('\n') {
             out.push_str(&band);
             out.push_str("  ");
-            let needs_nl = line.ends_with('\n');
-            let body = if needs_nl {
-                &line[..line.len() - 1]
-            } else {
-                line
-            };
-            out.push_str(body);
-            out.push_str("\x1b[0m");
-            if needs_nl {
-                out.push('\n');
-            }
-        }
-        if !literal.ends_with('\n') {
-            out.push('\n');
+            out.push_str(line);
+            out.push_str("\x1b[0m\n");
         }
         out.push('\n');
     }
 
     fn write_thematic_break(&self, out: &mut String) {
-        let width = self.options.width.unwrap_or(60);
+        let width = self.width().unwrap_or(60);
         out.push_str("\x1b[2m");
         for _ in 0..width {
             out.push('─');
@@ -366,9 +349,9 @@ impl<R> AnsiAdapter<R> {
         out.push_str("\x1b[1;");
         out.push_str(&color);
         out.push('m');
-        out.push_str(title.unwrap_or(default_title));
+        self.write_text(title.unwrap_or(default_title), out);
         out.push_str("\x1b[0m\n");
-        let body = self.block_buffer(children)?;
+        let body = self.indented(2, || self.block_buffer(children))?;
         for line in body.split_inclusive('\n') {
             out.push_str("\x1b[");
             out.push_str(&color);
@@ -397,7 +380,9 @@ impl<R> AnsiAdapter<R> {
             ] = chunk
             {
                 out.push_str("\x1b[1m");
-                self.write_inlines(term, out)?;
+                let mut title = String::new();
+                self.write_inlines(term, &mut title)?;
+                self.write_text(&title, out);
                 out.push_str("\x1b[0m\n");
                 self.write_definition_body(desc, out)?;
             }
@@ -416,7 +401,7 @@ impl<R> AnsiAdapter<R> {
     {
         for d in desc {
             let mut body = String::new();
-            self.write_block(d, &mut body)?;
+            self.indented(2, || self.write_block(d, &mut body))?;
             for line in body.split_inclusive('\n') {
                 if line != "\n" {
                     out.push_str("  ");
@@ -438,7 +423,7 @@ impl<R> AnsiAdapter<R> {
         if children.is_empty() {
             return Ok(());
         }
-        out.push_str("\x1b[2m---\x1b[0m\n");
+        self.write_text("\x1b[2m---\x1b[0m\n", out);
         self.write_children(children, out)
     }
 
@@ -451,10 +436,18 @@ impl<R> AnsiAdapter<R> {
     where
         R: RenderAnsiCustom<Ext>,
     {
-        out.push_str("\x1b[2m[^");
-        out.push_str(label);
-        out.push_str("]\x1b[0m ");
-        self.write_children(children, out)
+        let prefix = format!("\x1b[2m[^{label}]\x1b[0m ");
+        let columns = visible_len(&prefix);
+        let body = self.indented(columns, || self.block_buffer(children))?;
+        for (index, line) in body.split_inclusive('\n').enumerate() {
+            if index == 0 {
+                out.push_str(&prefix);
+            } else if line != "\n" {
+                out.push_str(&" ".repeat(columns));
+            }
+            out.push_str(line);
+        }
+        Ok(())
     }
 
     /// Hand a custom payload to the configured renderer, giving it closures
@@ -487,9 +480,6 @@ impl<R> AnsiAdapter<R> {
     where
         R: RenderAnsiCustom<Ext>,
     {
-        // Very small table renderer — one-pass rendering of cell text,
-        // column widths from visible length, ASCII box-drawing. No
-        // multi-line cells.
         let cells = self.table_cell_text(header, rows)?;
         if cells.is_empty() {
             return Ok(());
@@ -500,6 +490,34 @@ impl<R> AnsiAdapter<R> {
             for (i, text) in row.iter().enumerate() {
                 widths[i] = widths[i].max(visible_len(text));
             }
+        }
+
+        let natural_width = widths.iter().sum::<usize>() + 3 * columns + 1;
+        if self.width().is_some_and(|width| natural_width > width)
+            || cells.iter().flatten().any(|text| text.contains('\n'))
+        {
+            let labels = if header.is_empty() {
+                None
+            } else {
+                cells.first()
+            };
+            let data = if labels.is_some() && cells.len() > 1 {
+                &cells[1..]
+            } else {
+                &cells[..]
+            };
+            for row in data {
+                for (column, cell) in row.iter().enumerate() {
+                    let label = labels
+                        .and_then(|labels| labels.get(column))
+                        .cloned()
+                        .unwrap_or_else(|| format!("Column {}", column + 1));
+                    self.write_text(&format!("{label}: {cell}"), out);
+                    out.push('\n');
+                }
+                out.push('\n');
+            }
+            return Ok(());
         }
 
         let draw_border = |out: &mut String, left: char, mid: char, right: char, fill: char| {
@@ -520,17 +538,15 @@ impl<R> AnsiAdapter<R> {
             for (i, w) in widths.iter().enumerate() {
                 out.push(' ');
                 let cell = line.get(i).map(|s| s.as_str()).unwrap_or("");
-                out.push_str(cell);
                 let pad = w.saturating_sub(visible_len(cell));
-                let align = alignments.get(i).copied().flatten();
-                match align {
-                    Some(TableAlignment::Right) => {}
-                    _ => {
-                        for _ in 0..pad {
-                            out.push(' ');
-                        }
-                    }
-                }
+                let left = match alignments.get(i).copied().flatten() {
+                    Some(TableAlignment::Right) => pad,
+                    Some(TableAlignment::Center) => pad / 2,
+                    _ => 0,
+                };
+                out.push_str(&" ".repeat(left));
+                out.push_str(cell);
+                out.push_str(&" ".repeat(pad - left));
                 out.push(' ');
                 out.push('│');
             }

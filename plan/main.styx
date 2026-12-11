@@ -2453,13 +2453,34 @@ children (
                         [spec:mw:req:bun-ink.fallbacks]
                     )
                 }
-                deps (bun-ink.contract)
+                deps (bun-ink.contract bun-ink.terminal-layout bun-ink.highlighting)
                 log (
                     {
                         at 2026-12-11T22:35:09.668366Z
                         author "brendan@necessary.nu"
                         kind @note
                         text "Deliverable: wasm-bindgen wrappers around the existing AnsiAdapter for one-shot rendering and a streaming parser. Expose the contracted width, colour-depth and hyperlink options, preserve block identity and provisional state, and surface upsert/delete events and finish semantics without requiring an HTML or virtual-DOM conversion. Define and implement how changed render options can re-render retained content for a resize. Expected failures become JS errors and owning wrappers can be disposed explicitly. Completion: real Wasm boundary tests cover one-shot output, streamed updates/deletions, final output equivalence, option changes, error propagation and resource disposal."
+                    }
+
+                    {
+                        at 2026-12-11T22:46:43.358149Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-11T22:56:54.97285Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "Real Wasm Bun API tests pass (7 tests, 47 assertions) and TypeScript checks pass. Delivery still requires terminal-layout for fallback tab expansion and highlighting for the default highlight option. Add those actual renderer prerequisites before finalizing bindings; existing changes remain in the checkout for the goal."
+                    }
+
+                    {
+                        at 2026-12-11T22:56:55.314384Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Doing → Todo (nplan unclaim)"
                     }
                 )
             }
@@ -2478,6 +2499,13 @@ children (
                         author "brendan@necessary.nu"
                         kind @note
                         text "Deliverable: implement the agreed terminal-width contract in the ANSI renderer. Measure display columns correctly for wide characters, combining marks and emoji sequences while giving styling escapes zero width. Apply the agreed table and code-block overflow policy and account for list/quote prefixes. Keep wrapping and resizing consistent with the Ink component's layout ownership; preserve text and complete escape sequences. Completion: focused tests exercise mixed-width text, narrow terminals, nested blocks, table/code overflow and repeated width changes against the versioned wrapping contract."
+                    }
+
+                    {
+                        at 2026-12-11T22:56:59.487338Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
                     }
                 )
             }

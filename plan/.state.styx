@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-11T22:46:14.915704Z
+last_sync_at 2026-12-11T23:06:54.879421Z
 
 rule_versions (
     {id ansi.adapter.code-block, version 0}
@@ -1082,8 +1082,6 @@ impl_evidence (
         {impl_name main, rule ffi.render-shim.lazy-module}
         {impl_name main, rule ffi.safety.no-unwind}
         {impl_name main, rule ffi.safety.null-guard}
-    ), lost_claims (
-        {impl_name main, rule ffi.host.wasm-bindgen}
     ), rule_versions_seen (
         {id ffi.encoding.utf8, version 1}
         {id ffi.host.jni, version 0}
@@ -1097,6 +1095,16 @@ impl_evidence (
         {id ffi.render-shim.lazy-module, version 1}
         {id ffi.safety.no-unwind, version 0}
         {id ffi.safety.null-guard, version 1}
+    )}
+    {id bun-ink.terminal-layout, covered_rules (
+        ansi.adapter.wrapping
+        bun-ink.overflow
+    ), covered_claims (
+        {impl_name main, rule ansi.adapter.wrapping}
+        {impl_name main, rule bun-ink.overflow}
+    ), rule_versions_seen (
+        {id ansi.adapter.wrapping, version 1}
+        {id bun-ink.overflow, version 0}
     )}
     {id core, covered_rules (
         core.error.location

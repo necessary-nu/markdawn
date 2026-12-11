@@ -1,4 +1,6 @@
 /target
+/crates/*/target/
+/.nplan/
 
 # Generated per-language Swift plugin crates (one cdylib per tree-sitter
 # grammar). Rebuild with crates/markdawn-swift/generate-plugins.sh.

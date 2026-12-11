@@ -11,7 +11,7 @@
 //! rendering a `` ```ansi `` code block into HTML) lives in the
 //! top-level `ansi_to_html` module.
 
-use core::fmt;
+use core::{cell::Cell, fmt};
 
 use crate::ansi_style::{Color, ansi256_to_named, color_to_sgr, rgb_to_ansi256, rgb_to_named};
 use crate::node::{Emission, Node, StreamItem};
@@ -19,6 +19,9 @@ use crate::sink::Sink;
 
 #[path = "ansi_block.rs"]
 mod block;
+
+mod layout;
+use layout::{visible_len, write_wrapped};
 
 /// Errors surfaced by the ANSI adapter or its streaming sink.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,8 +60,7 @@ pub enum ColorDepth {
 /// Render configuration.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AnsiOptions {
-    /// If `Some(w)`, wrap paragraphs to `w` visible columns. `None`
-    /// means emit as-is and let the terminal soft-wrap.
+    /// Available terminal columns. `None` or zero leaves output unbounded.
     pub width: Option<usize>,
     /// Emit OSC 8 hyperlinks (supported by iTerm2, WezTerm, VTE, Kitty,
     /// GNOME Terminal 3.26+, Windows Terminal). Falls back to
@@ -118,6 +120,7 @@ impl<'a, Ext> AnsiWalker<'a, Ext> {
 pub struct AnsiAdapter<R = ()> {
     custom: R,
     options: AnsiOptions,
+    indent: Cell<usize>,
 }
 
 impl Default for AnsiAdapter<()> {
@@ -130,6 +133,7 @@ impl AnsiAdapter<()> {
     pub fn new() -> Self {
         Self {
             custom: (),
+            indent: Cell::new(0),
             options: AnsiOptions {
                 width: None,
                 hyperlinks: true,
@@ -141,6 +145,7 @@ impl AnsiAdapter<()> {
     pub fn with_custom_renderer<Custom>(custom: Custom) -> AnsiAdapter<Custom> {
         AnsiAdapter {
             custom,
+            indent: Cell::new(0),
             options: AnsiOptions {
                 width: None,
                 hyperlinks: true,
@@ -174,6 +179,31 @@ impl<R> AnsiAdapter<R> {
     pub fn with_options(mut self, options: AnsiOptions) -> Self {
         self.options = options;
         self
+    }
+
+    fn width(&self) -> Option<usize> {
+        self.options
+            .width
+            .filter(|&width| width > 0)
+            .map(|width| width.saturating_sub(self.indent.get()).max(1))
+    }
+
+    fn indented<T>(&self, columns: usize, render: impl FnOnce() -> T) -> T {
+        let previous = self.indent.get();
+        self.indent.set(previous.saturating_add(columns));
+        let result = render();
+        self.indent.set(previous);
+        result
+    }
+
+    fn write_text(&self, text: &str, out: &mut String) {
+        let indent = self.indent.get();
+        write_wrapped(
+            text,
+            indent,
+            self.width().map(|w| w + indent).unwrap_or(0),
+            out,
+        );
     }
 
     /// SGR parameter text for `color` at the configured depth.
@@ -373,6 +403,7 @@ impl<S, R> AnsiSink<S, R> {
             inner,
             adapter: AnsiAdapter {
                 custom,
+                indent: Cell::new(0),
                 options: AnsiOptions {
                     width: None,
                     hyperlinks: true,
@@ -404,91 +435,6 @@ where
 }
 
 // --- helpers ----------------------------------------------------------
-
-/// Visible column length — strips ANSI escapes and counts UTF-8 chars.
-/// Good enough for wrapping / column-width arithmetic; doesn't do
-/// wcwidth (treats each char as width 1).
-// [spec:mw:req:ansi.adapter.wrapping]
-fn visible_len(s: &str) -> usize {
-    let mut count = 0usize;
-    let mut chars = s.chars();
-    while let Some(c) = chars.next() {
-        if c == '\x1b' {
-            // Skip an escape sequence. CSI: `ESC [ …<final>`. OSC:
-            // `ESC ] … ST`.
-            match chars.next() {
-                Some('[') => {
-                    for c in chars.by_ref() {
-                        if c.is_ascii_alphabetic() {
-                            break;
-                        }
-                    }
-                }
-                Some(']') => {
-                    // OSC is terminated by ST (`ESC \`) or BEL.
-                    while let Some(c) = chars.next() {
-                        if c == '\x07' {
-                            break;
-                        }
-                        if c == '\x1b' {
-                            chars.next();
-                            break;
-                        }
-                    }
-                }
-                _ => {}
-            }
-            continue;
-        }
-        count += 1;
-    }
-    count
-}
-
-/// Word-wrap `input` to `width` columns, re-emitting any active style
-/// at the start of the continuation line. The algorithm is deliberately
-/// simple: split on whitespace, honor hard-break newlines verbatim, and
-/// don't try to break very long words.
-// Over-long words must not be broken: splitting mid-token could sever
-// an escape sequence. Escapes cost zero columns and ride along with
-// their word, so a wrapped line may carry a style opened on a previous
-// one. Splitting on whitespace collapses space runs and drops leading
-// whitespace.
-// [spec:mw:req:ansi.adapter.wrapping]
-fn write_wrapped(input: &str, initial_col: usize, width: usize, out: &mut String) {
-    if width == 0 {
-        out.push_str(input);
-        return;
-    }
-    let mut col = initial_col;
-    for line in input.split_inclusive('\n') {
-        let (body, trailing_nl) = if let Some(stripped) = line.strip_suffix('\n') {
-            (stripped, true)
-        } else {
-            (line, false)
-        };
-        let mut first_word = col == 0;
-        for word in body.split_whitespace() {
-            let wlen = visible_len(word);
-            if !first_word {
-                if col + 1 + wlen > width {
-                    out.push('\n');
-                    col = 0;
-                } else {
-                    out.push(' ');
-                    col += 1;
-                }
-            }
-            out.push_str(word);
-            col += wlen;
-            first_word = false;
-        }
-        if trailing_nl {
-            out.push('\n');
-            col = 0;
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {
@@ -650,7 +596,7 @@ mod tests {
         assert!(out.contains("4. four"));
     }
 
-    // [spec:mw:req:ansi.adapter.wrapping/test]
+    // [spec:mw:req:ansi.adapter.wrapping+1/test]
     // [spec:mw:def:ansi.adapter.surface/test]
     #[test]
     fn wrap_respects_width_option() {

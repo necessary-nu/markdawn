@@ -3401,6 +3401,8 @@ dependencies = [
  "typst-pdf",
  "typst-svg",
  "typst-syntax",
+ "unicode-segmentation",
+ "unicode-width",
  "vt100",
  "vte 0.15.0",
 ]
@@ -3465,10 +3467,843 @@ dependencies = [
 ]
 
 [[package]]
+name = "markdawn-swift-lang-ada"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-ada",
+]
+
+[[package]]
+name = "markdawn-swift-lang-agda"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-agda",
+]
+
+[[package]]
+name = "markdawn-swift-lang-asciidoc"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-asciidoc",
+]
+
+[[package]]
+name = "markdawn-swift-lang-asm"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-asm",
+]
+
+[[package]]
+name = "markdawn-swift-lang-awk"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-awk",
+]
+
+[[package]]
+name = "markdawn-swift-lang-bash"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-bash",
+]
+
+[[package]]
+name = "markdawn-swift-lang-batch"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-batch",
+]
+
+[[package]]
+name = "markdawn-swift-lang-c"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-c",
+]
+
+[[package]]
+name = "markdawn-swift-lang-c-sharp"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-c-sharp",
+]
+
+[[package]]
+name = "markdawn-swift-lang-caddy"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-caddy",
+]
+
+[[package]]
+name = "markdawn-swift-lang-capnp"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-capnp",
+]
+
+[[package]]
+name = "markdawn-swift-lang-cedar"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-cedar",
+]
+
+[[package]]
+name = "markdawn-swift-lang-cedarschema"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-cedarschema",
+]
+
+[[package]]
+name = "markdawn-swift-lang-clojure"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-clojure",
+]
+
+[[package]]
+name = "markdawn-swift-lang-cmake"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-cmake",
+]
+
+[[package]]
+name = "markdawn-swift-lang-cobol"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-cobol",
+]
+
+[[package]]
+name = "markdawn-swift-lang-commonlisp"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-commonlisp",
+]
+
+[[package]]
+name = "markdawn-swift-lang-cpp"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-cpp",
+]
+
+[[package]]
+name = "markdawn-swift-lang-css"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-css",
+]
+
+[[package]]
+name = "markdawn-swift-lang-d"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-d",
+]
+
+[[package]]
+name = "markdawn-swift-lang-dart"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-dart",
+]
+
+[[package]]
+name = "markdawn-swift-lang-devicetree"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-devicetree",
+]
+
+[[package]]
+name = "markdawn-swift-lang-diff"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-diff",
+]
+
+[[package]]
+name = "markdawn-swift-lang-dockerfile"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-dockerfile",
+]
+
+[[package]]
+name = "markdawn-swift-lang-dot"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-dot",
+]
+
+[[package]]
+name = "markdawn-swift-lang-elisp"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-elisp",
+]
+
+[[package]]
+name = "markdawn-swift-lang-elixir"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-elixir",
+]
+
+[[package]]
+name = "markdawn-swift-lang-elm"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-elm",
+]
+
+[[package]]
+name = "markdawn-swift-lang-erlang"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-erlang",
+]
+
+[[package]]
+name = "markdawn-swift-lang-fish"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-fish",
+]
+
+[[package]]
+name = "markdawn-swift-lang-fsharp"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-fsharp",
+]
+
+[[package]]
+name = "markdawn-swift-lang-gleam"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-gleam",
+]
+
+[[package]]
+name = "markdawn-swift-lang-glsl"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-glsl",
+]
+
+[[package]]
+name = "markdawn-swift-lang-go"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-go",
+]
+
+[[package]]
+name = "markdawn-swift-lang-graphql"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-graphql",
+]
+
+[[package]]
+name = "markdawn-swift-lang-groovy"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-groovy",
+]
+
+[[package]]
+name = "markdawn-swift-lang-haskell"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-haskell",
+]
+
+[[package]]
+name = "markdawn-swift-lang-hcl"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-hcl",
+]
+
+[[package]]
+name = "markdawn-swift-lang-hlsl"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-hlsl",
+]
+
+[[package]]
+name = "markdawn-swift-lang-html"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-html",
+]
+
+[[package]]
+name = "markdawn-swift-lang-idris"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-idris",
+]
+
+[[package]]
+name = "markdawn-swift-lang-ini"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-ini",
+]
+
+[[package]]
+name = "markdawn-swift-lang-java"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-java",
+]
+
+[[package]]
+name = "markdawn-swift-lang-javascript"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-javascript",
+]
+
+[[package]]
+name = "markdawn-swift-lang-jinja2"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-jinja2",
+]
+
+[[package]]
+name = "markdawn-swift-lang-jq"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-jq",
+]
+
+[[package]]
+name = "markdawn-swift-lang-json"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-json",
+]
+
+[[package]]
+name = "markdawn-swift-lang-julia"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-julia",
+]
+
+[[package]]
+name = "markdawn-swift-lang-kotlin"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-kotlin",
+]
+
+[[package]]
+name = "markdawn-swift-lang-lean"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-lean",
+]
+
+[[package]]
+name = "markdawn-swift-lang-lua"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-lua",
+]
+
+[[package]]
+name = "markdawn-swift-lang-markdown"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-markdown",
+]
+
+[[package]]
+name = "markdawn-swift-lang-matlab"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-matlab",
+]
+
+[[package]]
+name = "markdawn-swift-lang-meson"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-meson",
+]
+
+[[package]]
+name = "markdawn-swift-lang-nginx"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-nginx",
+]
+
+[[package]]
+name = "markdawn-swift-lang-ninja"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-ninja",
+]
+
+[[package]]
+name = "markdawn-swift-lang-nix"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-nix",
+]
+
+[[package]]
+name = "markdawn-swift-lang-objc"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-objc",
+]
+
+[[package]]
+name = "markdawn-swift-lang-ocaml"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-ocaml",
+]
+
+[[package]]
+name = "markdawn-swift-lang-perl"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-perl",
+]
+
+[[package]]
+name = "markdawn-swift-lang-php"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-php",
+]
+
+[[package]]
+name = "markdawn-swift-lang-postscript"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-postscript",
+]
+
+[[package]]
+name = "markdawn-swift-lang-powershell"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-powershell",
+]
+
+[[package]]
+name = "markdawn-swift-lang-prolog"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-prolog",
+]
+
+[[package]]
+name = "markdawn-swift-lang-python"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-python",
+]
+
+[[package]]
+name = "markdawn-swift-lang-query"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-query",
+]
+
+[[package]]
+name = "markdawn-swift-lang-r"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-r",
+]
+
+[[package]]
+name = "markdawn-swift-lang-rego"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-rego",
+]
+
+[[package]]
+name = "markdawn-swift-lang-rescript"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-rescript",
+]
+
+[[package]]
+name = "markdawn-swift-lang-ron"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-ron",
+]
+
+[[package]]
+name = "markdawn-swift-lang-ruby"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-ruby",
+]
+
+[[package]]
+name = "markdawn-swift-lang-rust"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-rust",
+]
+
+[[package]]
+name = "markdawn-swift-lang-scala"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-scala",
+]
+
+[[package]]
+name = "markdawn-swift-lang-scheme"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-scheme",
+]
+
+[[package]]
+name = "markdawn-swift-lang-scss"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-scss",
+]
+
+[[package]]
+name = "markdawn-swift-lang-silo"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-silo",
+]
+
+[[package]]
+name = "markdawn-swift-lang-solidity"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-solidity",
+]
+
+[[package]]
+name = "markdawn-swift-lang-sparql"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-sparql",
+]
+
+[[package]]
+name = "markdawn-swift-lang-sql"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-sql",
+]
+
+[[package]]
+name = "markdawn-swift-lang-ssh-config"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-ssh-config",
+]
+
+[[package]]
+name = "markdawn-swift-lang-starlark"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-starlark",
+]
+
+[[package]]
+name = "markdawn-swift-lang-styx"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-styx",
+]
+
+[[package]]
+name = "markdawn-swift-lang-svelte"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-svelte",
+]
+
+[[package]]
+name = "markdawn-swift-lang-swift"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-swift",
+]
+
+[[package]]
+name = "markdawn-swift-lang-textproto"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-textproto",
+]
+
+[[package]]
+name = "markdawn-swift-lang-thrift"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-thrift",
+]
+
+[[package]]
+name = "markdawn-swift-lang-tlaplus"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-tlaplus",
+]
+
+[[package]]
+name = "markdawn-swift-lang-toml"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-toml",
+]
+
+[[package]]
+name = "markdawn-swift-lang-tsx"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-tsx",
+]
+
+[[package]]
+name = "markdawn-swift-lang-typescript"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-typescript",
+]
+
+[[package]]
+name = "markdawn-swift-lang-typst"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-typst",
+]
+
+[[package]]
+name = "markdawn-swift-lang-uiua"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-uiua",
+]
+
+[[package]]
+name = "markdawn-swift-lang-vb"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-vb",
+]
+
+[[package]]
+name = "markdawn-swift-lang-verilog"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-verilog",
+]
+
+[[package]]
+name = "markdawn-swift-lang-vhdl"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-vhdl",
+]
+
+[[package]]
+name = "markdawn-swift-lang-vim"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-vim",
+]
+
+[[package]]
+name = "markdawn-swift-lang-vue"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-vue",
+]
+
+[[package]]
+name = "markdawn-swift-lang-wit"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-wit",
+]
+
+[[package]]
+name = "markdawn-swift-lang-x86asm"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-x86asm",
+]
+
+[[package]]
+name = "markdawn-swift-lang-xml"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-xml",
+]
+
+[[package]]
+name = "markdawn-swift-lang-yaml"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-yaml",
+]
+
+[[package]]
+name = "markdawn-swift-lang-yuri"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-yuri",
+]
+
+[[package]]
+name = "markdawn-swift-lang-zig"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-zig",
+]
+
+[[package]]
+name = "markdawn-swift-lang-zsh"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "nts-lang-zsh",
+]
+
+[[package]]
 name = "markdawn-wasm-bindgen"
 version = "0.1.0"
 dependencies = [
  "indexmap",
+ "js-sys",
  "markdawn",
  "serde",
  "serde-wasm-bindgen",

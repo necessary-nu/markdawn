@@ -61,7 +61,7 @@ typst = [
     "dep:comemo",
     "dep:include_dir",
 ]
-ansi = ["dep:vte", "dep:strip-ansi-escapes"]
+ansi = ["dep:vte", "dep:strip-ansi-escapes", "dep:unicode-width", "dep:unicode-segmentation"]
 terminal = ["ansi", "dep:vt100"]
 # Derive `serde::Serialize` for the `vdom` VNode tree so it can be
 # handed to a JS frontend (e.g. via serde-wasm-bindgen). The canonical
@@ -105,6 +105,8 @@ include_dir = { version = "0.7", optional = true }
 sanitizer = { git = "https://github.com/necessary-nu/sanitizer-rs" }
 vte = { version = "0.15", optional = true }
 strip-ansi-escapes = { version = "0.2", optional = true }
+unicode-width = { version = "0.2", optional = true }
+unicode-segmentation = { version = "1", optional = true }
 vt100 = { version = "0.18", optional = true }
 serde = { version = "1", optional = true, features = ["derive"] }
 serde_yaml = { version = "0.9", optional = true }
