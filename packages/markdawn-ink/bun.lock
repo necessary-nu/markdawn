@@ -16,6 +16,10 @@
         "ink": "^8.0.0",
         "react": "^19.3.0",
       },
+      "optionalPeers": [
+        "ink",
+        "react",
+      ],
     },
   },
   "packages": {

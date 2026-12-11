@@ -4,11 +4,38 @@
   "description": "Streaming Markdown for Bun and Ink, rendered by Markdawn WebAssembly",
   "type": "module",
   "license": "MIT OR Apache-2.0",
-  "engines": {"bun": ">=1.4.5"},
-  "exports": {"./ansi": "./src/ansi.ts"},
-  "files": ["src", "wasm", "README.md"],
-  "scripts": {"test": "bun test", "typecheck": "tsc --noEmit"},
-  "peerDependencies": {"ink": "^8.0.0", "react": "^19.3.0"},
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./ansi": {
+      "types": "./dist/ansi.d.ts",
+      "import": "./dist/ansi.js"
+    }
+  },
+  "files": [
+    "dist",
+    "wasm/*.js",
+    "wasm/*.wasm",
+    "wasm/*.d.ts",
+    "wasm/package.json",
+    "wasm/build-info.json",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "build": "bun scripts/build.ts",
+    "prepack": "bun run build"
+  },
+  "peerDependencies": {
+    "ink": "^8.0.0",
+    "react": "^19.3.0"
+  },
   "devDependencies": {
     "@types/bun": "1.4.5",
     "@types/react": "19.3.3",
@@ -16,5 +43,13 @@
     "ink-testing-library": "4.0.0",
     "react": "19.3.1",
     "typescript": "7.0.2"
+  },
+  "peerDependenciesMeta": {
+    "ink": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
   }
 }

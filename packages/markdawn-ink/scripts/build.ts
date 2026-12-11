@@ -1,0 +1,61 @@
+import {existsSync} from 'node:fs';
+import {mkdir, rm} from 'node:fs/promises';
+import {dirname, resolve} from 'node:path';
+
+const packageRoot = resolve(import.meta.dir, '..');
+const repository = resolve(packageRoot, '../..');
+const defaults = ['rust', 'javascript', 'typescript', 'tsx', 'json', 'python', 'bash'];
+
+async function run(command: string[], env: Record<string, string | undefined>) {
+  const child = Bun.spawn(command, {cwd: packageRoot, env, stdout: 'inherit', stderr: 'inherit'});
+  if (await child.exited !== 0) throw new Error(`Build failed: ${command[0]}`);
+}
+
+function compilerEnvironment(languages: string[]) {
+  const env = {...process.env};
+  env.CARGO_TARGET_DIR ??= resolve(repository, 'target/bun');
+  if (languages.length && !env.CC_wasm32_unknown_unknown && !env.CC) {
+    const candidates = [
+      '/opt/homebrew/opt/llvm/bin/clang', '/opt/homebrew/opt/llvm@22/bin/clang',
+      '/usr/local/opt/llvm/bin/clang', Bun.which('clang'),
+    ];
+    const clang = candidates.find(path => path && existsSync(path)
+      && Bun.spawnSync([path, '--print-targets']).stdout.toString().includes('wasm32'));
+    if (!clang) throw new Error('A Clang build with wasm32 support is required; set CC_wasm32_unknown_unknown and AR_wasm32_unknown_unknown');
+    env.CC_wasm32_unknown_unknown = clang;
+    const ar = resolve(dirname(clang), 'llvm-ar');
+    if (!env.AR_wasm32_unknown_unknown && !env.AR && existsSync(ar)) env.AR_wasm32_unknown_unknown = ar;
+  }
+  return env;
+}
+
+// [spec:mw:req:bun-ink.package]
+export async function build(args = process.argv.slice(2)) {
+  for (const arg of args) if (arg !== '--dev' && !arg.startsWith('--languages=')) throw new Error(`Unknown build option: ${arg}`);
+  const selection = args.find(arg => arg.startsWith('--languages='))?.slice('--languages='.length);
+  const languages = selection === 'none' ? [] : selection === undefined ? defaults : [...new Set(selection.split(','))];
+  for (const language of languages) if (!defaults.includes(language)) throw new Error(`Unsupported grammar: ${language}`);
+  const env = compilerEnvironment(languages);
+  const wasm = resolve(packageRoot, 'wasm');
+  const command = ['wasm-pack', 'build', resolve(repository, 'crates/markdawn-wasm-bindgen'), '--target', 'nodejs',
+    args.includes('--dev') ? '--dev' : '--release', '--no-opt', '--out-dir', wasm, '--no-default-features'];
+  if (languages.length) command.push('--features', languages.map(language => `lang-${language}`).join(','));
+  await run(command, env);
+  const metadataPath = resolve(wasm, 'package.json');
+  const metadata = await Bun.file(metadataPath).json();
+  await Bun.write(metadataPath, JSON.stringify({...metadata, type: 'commonjs'}, null, 2) + '\n');
+  const lock = await Bun.file(resolve(repository, 'Cargo.lock')).text();
+  const version = lock.match(/\[\[package\]\]\nname = "wasm-bindgen"\nversion = "([^"]+)"/)?.[1];
+  if (!version) throw new Error('Cargo.lock does not identify wasm-bindgen');
+  await Bun.write(resolve(wasm, 'build-info.json'), JSON.stringify({languages, wasmBindgen: version,
+    profile: args.includes('--dev') ? 'dev' : 'release'}, null, 2) + '\n');
+  await rm(resolve(packageRoot, 'dist'), {recursive: true, force: true});
+  await mkdir(resolve(packageRoot, 'dist'), {recursive: true});
+  const result = await Bun.build({entrypoints: [resolve(packageRoot, 'src/index.tsx'), resolve(packageRoot, 'src/ansi.ts')],
+    outdir: resolve(packageRoot, 'dist'), target: 'bun', format: 'esm', packages: 'external',
+    external: ['../wasm/markdawn_wasm_bindgen.js']});
+  if (!result.success) throw new AggregateError(result.logs, 'JavaScript build failed');
+  await run([process.execPath, 'x', '--no-install', 'tsc', '--project', 'tsconfig.build.json'], env);
+}
+
+if (import.meta.main) await build();

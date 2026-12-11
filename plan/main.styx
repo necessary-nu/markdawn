@@ -2445,6 +2445,13 @@ children (
                         kind @note
                         text "The renderer bindings now build and execute under Bun. Final package delivery must verify both public exports, including the actual Markdown component. Build the component against the existing binding output first, then deliver packaging and run acceptance; update these dependencies to reflect that concrete package requirement."
                     }
+
+                    {
+                        at 2026-12-11T23:16:54.533431Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
                 )
             }
 
