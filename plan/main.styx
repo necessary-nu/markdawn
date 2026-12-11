@@ -2430,13 +2430,20 @@ children (
                 implements {
                     main ([spec:mw:req:bun-ink.package])
                 }
-                deps (bun-ink.contract)
+                deps (bun-ink.contract bun-ink.ink-component)
                 log (
                     {
                         at 2026-12-11T22:35:09.357576Z
                         author "brendan@necessary.nu"
                         kind @note
                         text "Deliverable: a documented build producing a matched Wasm binary, JavaScript loader, TypeScript declarations and package metadata from markdawn-wasm-bindgen. Validate the chosen loader format under the supported Bun version with a real import and parser call, including loading outside the repository working directory. Keep default grammar and diagram inclusion consistent with the contract. Completion: a consumer can build and import the package with Bun using the documented commands; the package contains all runtime assets and accurate declarations. Standalone executable embedding is a separate optional follow-up."
+                    }
+
+                    {
+                        at 2026-12-11T23:12:11.780846Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "The renderer bindings now build and execute under Bun. Final package delivery must verify both public exports, including the actual Markdown component. Build the component against the existing binding output first, then deliver packaging and run acceptance; update these dependencies to reflect that concrete package requirement."
                     }
                 )
             }
@@ -2542,13 +2549,20 @@ children (
                 implements {
                     main ([spec:mw:req:bun-ink.component] [spec:mw:req:bun-ink.resize] [spec:mw:req:bun-ink.cleanup])
                 }
-                deps (bun-ink.wasm-package bun-ink.ansi-bindings)
+                deps (bun-ink.ansi-bindings)
                 log (
                     {
                         at 2026-12-11T22:35:10.599584Z
                         author "brendan@necessary.nu"
                         kind @note
                         text "Deliverable: a typed Ink component using the Bun Wasm package and Ink Text to display ANSI Markdown. Support complete source and streamed updates, reconcile upsert/delete events by stable block ID, batch updates as needed, and re-render retained content on terminal-width changes according to the agreed wrapping contract. Release parser state when replaced or unmounted. Completion: component tests demonstrate final output equivalence, updates to provisional blocks, deletions, source replacement, resize handling and cleanup. The component may be developed independently of layout and highlighting improvements; final acceptance depends on all three."
+                    }
+
+                    {
+                        at 2026-12-11T23:12:11.890074Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
                     }
                 )
             }
@@ -2560,7 +2574,12 @@ children (
                 implements {
                     main ([spec:mw:req:bun-ink.acceptance])
                 }
-                deps (bun-ink.ink-component bun-ink.terminal-layout bun-ink.highlighting)
+                deps (
+                    bun-ink.wasm-package
+                    bun-ink.ink-component
+                    bun-ink.terminal-layout
+                    bun-ink.highlighting
+                )
                 log (
                     {
                         at 2026-12-11T22:35:10.901369Z

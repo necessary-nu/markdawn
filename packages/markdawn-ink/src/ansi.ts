@@ -13,9 +13,14 @@ export type AnsiEvent =
   | {type: 'upsert'; id: string; provisional: boolean; ansi: string}
   | {type: 'delete'; id: string};
 
+function wasmOptions(options?: AnsiOptions | null): AnsiOptions | null | undefined {
+  if (!options || typeof options !== 'object' || Array.isArray(options)) return options;
+  return Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined));
+}
+
 export function parseToAnsi(source: string, options?: AnsiOptions | null): string {
   if (typeof source !== 'string') throw new TypeError('source must be a string');
-  return wasmParseToAnsi(source, options);
+  return wasmParseToAnsi(source, wasmOptions(options));
 }
 
 // [spec:mw:req:bun-ink.lifecycle]
@@ -24,7 +29,7 @@ export class AnsiParser implements Disposable {
   #pendingSurrogate = '';
 
   constructor(options?: AnsiOptions | null) {
-    this.#parser = new WasmAnsiParser(options);
+    this.#parser = new WasmAnsiParser(wasmOptions(options));
   }
 
   get #live(): WasmAnsiParser {
@@ -54,7 +59,7 @@ export class AnsiParser implements Disposable {
     this.#live.setSource(source);
     this.#pendingSurrogate = '';
   }
-  setOptions(options?: AnsiOptions | null): void { this.#live.setOptions(options); }
+  setOptions(options?: AnsiOptions | null): void { this.#live.setOptions(wasmOptions(options)); }
   takeDiagnostics(): string[] { return this.#live.takeDiagnostics() as string[]; }
   renderAnsi(): string { return this.#live.renderAnsi(); }
   takeEvents(): AnsiEvent[] { return this.#live.takeEvents() as AnsiEvent[]; }

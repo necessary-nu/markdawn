@@ -20,6 +20,7 @@ describe('real Wasm ANSI bindings', () => {
       expect(() => parseToAnsi('x', options as never)).toThrow();
     }
     expect(parseToAnsi('x', null)).toBe(parseToAnsi('x'));
+    expect(parseToAnsi('x', {colorDepth: undefined, highlight: undefined})).toBe(parseToAnsi('x'));
     for (const colorDepth of [16, 256, 24] as const) expect(plain(parseToAnsi('x', {colorDepth}))).toContain('x');
   });
 

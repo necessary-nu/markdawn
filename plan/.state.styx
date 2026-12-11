@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-11T23:11:53.001006Z
+last_sync_at 2026-12-11T23:16:45.673258Z
 
 rule_versions (
     {id ansi.adapter.code-block, version 0}
@@ -1085,7 +1085,7 @@ impl_evidence (
     ), rule_versions_seen (
         {id ffi.encoding.utf8, version 1}
         {id ffi.host.jni, version 0}
-        {id ffi.host.wasm-bindgen, version 0}
+        {id ffi.host.wasm-bindgen, version 1}
         {id ffi.ownership.borrowed-input, version 1}
         {id ffi.ownership.handle, version 0}
         {id ffi.ownership.handle-release, version 0}
@@ -1118,6 +1118,19 @@ impl_evidence (
         {impl_name main, rule bun-ink.highlighting}
     ), rule_versions_seen (
         {id bun-ink.highlighting, version 0}
+    )}
+    {id bun-ink.ink-component, covered_rules (
+        bun-ink.cleanup
+        bun-ink.component
+        bun-ink.resize
+    ), covered_claims (
+        {impl_name main, rule bun-ink.cleanup}
+        {impl_name main, rule bun-ink.component}
+        {impl_name main, rule bun-ink.resize}
+    ), rule_versions_seen (
+        {id bun-ink.cleanup, version 0}
+        {id bun-ink.component, version 0}
+        {id bun-ink.resize, version 0}
     )}
     {id bun-ink.terminal-layout, covered_rules (
         ansi.adapter.wrapping
