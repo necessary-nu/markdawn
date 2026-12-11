@@ -171,12 +171,13 @@ per entry point.
 > (`parserTakeEvents`, `documentTakeEvents`). `documentSetCursor` encodes "no
 > cursor" as a negative `byteOffset`, since `jlong` has no null.
 
-> [spec:mw:def:ffi.host.wasm-bindgen]
-> The browser surface is a `#[wasm_bindgen]` `cdylib` that exposes markdawn as
+> [spec:mw:def:ffi.host.wasm-bindgen+1]
+> The JavaScript surface is a `#[wasm_bindgen]` `cdylib` that exposes markdawn as
 > JS classes and free functions instead of raw pointers: `parseToHtml`,
 > `serializeMarkdown`, `parseMarkdawnUrl` and `parseToVdom`, plus the classes
 > `ParserBuilder`, `Parser`, `EditableDocument`, `VdomParser` and
-> `VdomDocument`. Rust snake_case names are renamed to JS camelCase via
+> `VdomDocument`. The ANSI API for Bun adds `parseToAnsi` and `AnsiParser`,
+> governed by the Bun and Ink contract. Rust snake_case names are renamed to JS camelCase via
 > `js_name`; generic types are monomorphized at `Ext = ()`; trait-shaped APIs
 > (`Sink`, `Extension`) are not expressible to JS and appear only indirectly, as
 > the concrete owning wrapper classes. Ownership is managed by the generated JS

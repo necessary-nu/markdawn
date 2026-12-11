@@ -376,20 +376,12 @@ behind `terminal`.
 > neither escaped nor validated here, so a destination containing `ESC`
 > or `ST` would terminate the sequence early.
 
-> [spec:mw:req:ansi.adapter.wrapping]
-> Column arithmetic MUST run on *visible* length, never byte or `char`
-> length of the styled string. `visible_len` skips a CSI by consuming
-> through the first ASCII-alphabetic byte after `ESC[`, and skips an OSC
-> by consuming after `ESC]` until BEL or until an `ESC` plus one more
-> byte; every other `char` counts as width 1. It does no wcwidth, so
-> wide and combining characters are mis-measured — accepted for wrapping
-> and table column widths. `write_wrapped` treats width 0 as
-> "no wrapping" and emits the input unchanged; otherwise it splits each
-> line on whitespace, which collapses runs of spaces and drops leading
-> whitespace, and moves a word to the next line when
-> `col + 1 + visible_len(word) > width`. Over-long words MUST NOT be
-> broken — they overflow the width rather than being split mid-token,
-> which would sever an escape sequence. Newlines already present in the
-> input are honoured verbatim and reset the column. Because escapes cost
-> zero columns and ride along with their word, a wrapped line may carry
-> a style opened on a previous line.
+> [spec:mw:req:ansi.adapter.wrapping+1]
+> Column arithmetic MUST use Unicode terminal display width, treating wide
+> characters and emoji sequences as their displayed columns, combining marks
+> as zero additional columns, and complete ANSI CSI/OSC sequences as zero width.
+> Wrapping MUST preserve text and styles, existing newlines and space runs,
+> and MUST NOT split an escape sequence or grapheme cluster. Tabs expand to
+> spaces at four-column stops. Width zero or no width means unbounded output.
+> Overlong words may wrap at grapheme boundaries. A grapheme wider than the
+> available width MUST remain whole even when it overflows that width.

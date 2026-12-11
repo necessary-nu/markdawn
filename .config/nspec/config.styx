@@ -15,10 +15,10 @@ specs (
         include (docs/spec/markdawn/**/*.md),
         impls ({
             name main,
-            languages (@rust),
-            include (src/**/*.rs crates/**/*.rs tests/**/*.rs),
+            languages (@rust @typescript),
+            include (src/**/*.rs crates/**/*.rs tests/**/*.rs packages/markdawn-ink/src/**/*.ts packages/markdawn-ink/src/**/*.tsx packages/markdawn-ink/scripts/**/*.ts packages/markdawn-ink/tests/**/*.ts packages/markdawn-ink/tests/**/*.tsx),
             exclude (target/** crates/markdawn-graphviz/vendor/**),
-            test_include (tests/**/*.rs crates/*/tests/**/*.rs)
+            test_include (tests/**/*.rs crates/*/tests/**/*.rs packages/markdawn-ink/tests/**/*.ts packages/markdawn-ink/tests/**/*.tsx)
         })
     }
     {
