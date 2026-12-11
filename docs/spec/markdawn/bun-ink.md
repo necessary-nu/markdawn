@@ -79,6 +79,39 @@ loading React or Ink. Standalone executable embedding is separate work.
 > this selection through build features, including a build without grammars;
 > no default selection may silently enable the entire language catalog.
 
+## Modular grammars
+
+> [spec:mw:req:bun-ink.grammar-modules]
+> A Bun package MUST contain a grammar-free Markdown core and one separate
+> Wasm provider artifact per selected language. The default selection remains
+> Rust, JavaScript, TypeScript, TSX, JSON, Python and Bash; an empty selection
+> MUST work. Providers MUST carry the same ntreesitter descriptors and queries
+> as native plugins. A manifest MUST identify the selected providers and their
+> aliases. Rebuilding with fewer languages MUST remove obsolete artifacts.
+> Loading providers MUST share one Tree-sitter runtime and dynamic registry;
+> each provider MUST NOT embed a separate highlighting engine.
+
+> [spec:mw:req:bun-ink.grammar-loading]
+> Bun MUST load a packaged grammar only when highlighting requests it or the
+> caller explicitly preloads it. Imports, ordinary Markdown, unsupported
+> languages and disabled highlighting MUST NOT load grammar modules. Loading
+> MUST resolve package-relative local files without network access, cache
+> successful loads by canonical language ID, and make late registrations
+> visible to existing parsers. Aliases MUST resolve to the same module.
+> Selected declared injection targets MUST be available when their parent is
+> highlighted, with cycles bounded. Missing or invalid modules MUST preserve
+> plain source and expose a diagnostic. Failed loads MUST permit an explicit
+> retry. Published descriptors, their memory and function-table entries MUST
+> remain valid for the registry lifetime. Public rendering APIs stay synchronous.
+
+> [spec:mw:req:bun-ink.modularity-acceptance]
+> Verification MUST exercise a package installed outside the checkout with
+> networking disabled, zero modules loaded at import, demand loading and cache
+> reuse, aliases, late registration, missing-module fallback, embedded-language
+> highlighting and Ink streaming. The default, single-language and empty
+> selections MUST be tested. Artifact inspection MUST prove that grammar code
+> is separate from the core and providers do not contain a Tree-sitter runtime.
+
 ## Ink component
 
 > [spec:mw:req:bun-ink.component]

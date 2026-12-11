@@ -78,8 +78,11 @@ rule_versions (
     {id bun-ink.cleanup, version 0}
     {id bun-ink.component, version 0}
     {id bun-ink.fallbacks, version 0}
+    {id bun-ink.grammar-loading, version 0}
+    {id bun-ink.grammar-modules, version 0}
     {id bun-ink.highlighting, version 0}
     {id bun-ink.lifecycle, version 0}
+    {id bun-ink.modularity-acceptance, version 0}
     {id bun-ink.overflow, version 0}
     {id bun-ink.package, version 0}
     {id bun-ink.resize, version 0}
@@ -1000,8 +1003,12 @@ derived_priorities (
     {id bun-ink.acceptance, priority 3, derived_at 2026-12-11T22:36:28.173948Z}
     {id bun-ink.ansi-bindings, priority 1, derived_at 2026-12-11T22:36:28.173948Z}
     {id bun-ink.contract, priority 0, derived_at 2026-12-11T22:36:28.173948Z}
+    {id bun-ink.grammar-loading, priority 8, derived_at 2026-12-11T23:37:12.837287Z}
+    {id bun-ink.grammar-modules, priority 7, derived_at 2026-12-11T23:37:12.837287Z}
     {id bun-ink.highlighting, priority 1, derived_at 2026-12-11T22:36:28.173948Z}
     {id bun-ink.ink-component, priority 2, derived_at 2026-12-11T22:36:28.173948Z}
+    {id bun-ink.modularity-acceptance, priority 9, derived_at 2026-12-11T23:37:12.837287Z}
+    {id bun-ink.modularity-contract, priority 6, derived_at 2026-12-11T23:37:12.837287Z}
     {id bun-ink.terminal-layout, priority 1, derived_at 2026-12-11T22:36:28.173948Z}
     {id bun-ink.wasm-package, priority 1, derived_at 2026-12-11T22:36:28.173948Z}
     {id defects.document-edit-range, priority 0, derived_at 2026-12-11T22:36:28.173948Z}
@@ -1053,6 +1060,7 @@ assertions (
     {id defects.build-override-unset-runs-codegen-unoptimized, kind @complete, author "brendan@necessary.nu", at 2026-08-03T23:52:17.297466Z}
     {id deps, kind @doing, author "brendan@necessary.nu", at 2026-11-02T23:41:11.610226Z}
     {id bun-ink.contract, kind @complete, author "brendan@necessary.nu", at 2026-12-11T22:46:14.649678Z}
+    {id bun-ink.modularity-contract, kind @complete, author "brendan@necessary.nu", at 2026-12-11T23:37:11.433109Z}
 )
 
 impl_evidence (

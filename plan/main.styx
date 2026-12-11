@@ -2603,6 +2603,59 @@ children (
                     }
                 )
             }
+
+            {
+                id bun-ink.modularity-contract
+                title "Define separately loaded Bun grammar modules"
+                kind @docs
+                deps (bun-ink.acceptance)
+                sealed true
+                log (
+                    {
+                        at 2026-12-11T23:36:35.09147Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-11T23:37:11.433109Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Doing → Done (nplan complete)"
+                    }
+                )
+            }
+
+            {
+                id bun-ink.grammar-modules
+                title "Build one WebAssembly provider per selected grammar"
+                kind @build
+                implements {
+                    main ([spec:mw:req:bun-ink.grammar-modules])
+                }
+                deps (bun-ink.modularity-contract)
+            }
+
+            {
+                id bun-ink.grammar-loading
+                title "Load Bun grammar modules into the dynamic highlighter"
+                kind @feat
+                implements {
+                    main ([spec:mw:req:bun-ink.grammar-loading])
+                }
+                deps (bun-ink.grammar-modules)
+            }
+
+            {
+                id bun-ink.modularity-acceptance
+                title "Verify modular grammars in packaged Bun and Ink consumers"
+                kind @test
+                implements {
+                    main ([spec:mw:req:bun-ink.modularity-acceptance])
+                }
+                deps (bun-ink.grammar-loading)
+            }
         )
         log (
             {
@@ -2610,6 +2663,13 @@ children (
                 author "brendan@necessary.nu"
                 kind @decision
                 text "Approved scope: support Bun + Ink through the existing ANSI renderer, delivered by contract, Wasm packaging, ANSI bindings, terminal layout, highlighting, Ink component and acceptance nodes. Ordering is expressed through deps; no priority pins are authored. Reuse the completed markdawn-highlighter-boundary node as the highlighting prerequisite. bun-ink.contract owns defining the new spec rules, arranging their implementation claims and enabling TypeScript verification before dependent delivery starts. Optional follow-up: bun-ink.executable would verify embedding the Wasm asset in a standalone Bun executable after bun-ink.acceptance; executable distribution is not required for this decomposition. This plan addition records future work and does not claim that the Bun or Ink integration has been implemented."
+            }
+
+            {
+                at 2026-12-11T23:36:35.031458Z
+                author "brendan@necessary.nu"
+                kind @decision
+                text "The operator requested per-language Wasm modularity and explicitly directed implementation. Add modularity-contract -> grammar-modules -> grammar-loading -> modularity-acceptance, depending on the completed Bun acceptance work, without priority pins. Work is scoped to this requested extension rather than the unrelated document-edit-range defect. Preserve the existing native plugin architecture and the renderer-neutral SyntaxHighlighter boundary; require a grammar-free core, local demand loading, and tested failure fallback."
             }
         )
     }
