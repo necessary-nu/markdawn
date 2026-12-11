@@ -309,7 +309,10 @@ impl<R> AnsiAdapter<R> {
         }
         let band = format!("\x1b[{}m", self.sgr_color(Color::Palette(236), true));
         let mut wrapped = String::new();
-        self.indented(2, || self.write_text(literal, &mut wrapped));
+        let highlighted = lang.map(|language| self.highlight_code(language, literal));
+        self.indented(2, || {
+            self.write_text(highlighted.as_deref().unwrap_or(literal), &mut wrapped)
+        });
         for line in wrapped.split_terminator('\n') {
             out.push_str(&band);
             out.push_str("  ");

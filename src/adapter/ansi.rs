@@ -11,7 +11,10 @@
 //! rendering a `` ```ansi `` code block into HTML) lives in the
 //! top-level `ansi_to_html` module.
 
-use core::{cell::Cell, fmt};
+use core::{
+    cell::{Cell, RefCell},
+    fmt,
+};
 
 use crate::ansi_style::{Color, ansi256_to_named, color_to_sgr, rgb_to_ansi256, rgb_to_named};
 use crate::node::{Emission, Node, StreamItem};
@@ -20,6 +23,7 @@ use crate::sink::Sink;
 #[path = "ansi_block.rs"]
 mod block;
 
+mod highlight;
 mod layout;
 use layout::{visible_len, write_wrapped};
 
@@ -114,13 +118,12 @@ impl<'a, Ext> AnsiWalker<'a, Ext> {
     }
 }
 
-/// The ANSI adapter. Stateless across renders; all configuration lives
-/// on `AnsiOptions`.
 // [spec:mw:def:ansi.adapter.surface]
 pub struct AnsiAdapter<R = ()> {
     custom: R,
     options: AnsiOptions,
     indent: Cell<usize>,
+    highlighter: RefCell<highlight::HighlightState>,
 }
 
 impl Default for AnsiAdapter<()> {
@@ -134,6 +137,7 @@ impl AnsiAdapter<()> {
         Self {
             custom: (),
             indent: Cell::new(0),
+            highlighter: RefCell::default(),
             options: AnsiOptions {
                 width: None,
                 hyperlinks: true,
@@ -146,6 +150,7 @@ impl AnsiAdapter<()> {
         AnsiAdapter {
             custom,
             indent: Cell::new(0),
+            highlighter: RefCell::default(),
             options: AnsiOptions {
                 width: None,
                 hyperlinks: true,
@@ -404,6 +409,7 @@ impl<S, R> AnsiSink<S, R> {
             adapter: AnsiAdapter {
                 custom,
                 indent: Cell::new(0),
+                highlighter: RefCell::default(),
                 options: AnsiOptions {
                     width: None,
                     hyperlinks: true,

@@ -4305,6 +4305,7 @@ dependencies = [
  "indexmap",
  "js-sys",
  "markdawn",
+ "ntreesitter-catalog",
  "serde",
  "serde-wasm-bindgen",
  "wasm-bindgen",

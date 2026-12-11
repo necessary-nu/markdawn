@@ -1,6 +1,6 @@
 schema_version 7
 
-last_sync_at 2026-12-11T23:06:54.879421Z
+last_sync_at 2026-12-11T23:11:53.001006Z
 
 rule_versions (
     {id ansi.adapter.code-block, version 0}
@@ -1095,6 +1095,29 @@ impl_evidence (
         {id ffi.render-shim.lazy-module, version 1}
         {id ffi.safety.no-unwind, version 0}
         {id ffi.safety.null-guard, version 1}
+    )}
+    {id bun-ink.ansi-bindings, covered_rules (
+        bun-ink.ansi-api
+        bun-ink.fallbacks
+        bun-ink.lifecycle
+        bun-ink.streaming
+    ), covered_claims (
+        {impl_name main, rule bun-ink.ansi-api}
+        {impl_name main, rule bun-ink.fallbacks}
+        {impl_name main, rule bun-ink.lifecycle}
+        {impl_name main, rule bun-ink.streaming}
+    ), rule_versions_seen (
+        {id bun-ink.ansi-api, version 0}
+        {id bun-ink.fallbacks, version 0}
+        {id bun-ink.lifecycle, version 0}
+        {id bun-ink.streaming, version 0}
+    )}
+    {id bun-ink.highlighting, covered_rules (
+        bun-ink.highlighting
+    ), covered_claims (
+        {impl_name main, rule bun-ink.highlighting}
+    ), rule_versions_seen (
+        {id bun-ink.highlighting, version 0}
     )}
     {id bun-ink.terminal-layout, covered_rules (
         ansi.adapter.wrapping

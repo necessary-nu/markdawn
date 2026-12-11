@@ -7,6 +7,8 @@
 //! `Extension<Ext>`) aren't expressible to JS and are exposed via
 //! concrete owning wrappers instead.
 
+mod ansi;
+
 use indexmap::IndexMap;
 use markdawn::{self as md, Sink};
 use wasm_bindgen::prelude::*;
@@ -75,7 +77,7 @@ impl md::Sink<md::Node<()>> for HtmlPipeline {
 /// Parse `source` and render it to HTML in one shot. Equivalent to
 /// `Parser::new()` + `push_str(source)` + `finish()` with a default
 /// `HtmlAdapter`.
-// [spec:mw:def:ffi.host.wasm-bindgen]
+// [spec:mw:def:ffi.host.wasm-bindgen+1]
 #[wasm_bindgen(js_name = parseToHtml)]
 pub fn parse_to_html(source: &str) -> Result<String, JsValue> {
     let mut p = md::Parser::<()>::builder().with_all().build();
@@ -181,7 +183,7 @@ impl Default for JsParserBuilder {
 /// (provisional in-progress blocks included).
 // The JS wrapper owns this box and releases it via `free()`; there is no
 // caller-visible pointer and no manual free function on this surface.
-// [spec:mw:def:ffi.host.wasm-bindgen]
+// [spec:mw:def:ffi.host.wasm-bindgen+1]
 #[wasm_bindgen(js_name = Parser)]
 pub struct JsParser {
     parser: md::Parser<()>,

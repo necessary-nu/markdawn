@@ -2525,6 +2525,13 @@ children (
                         kind @note
                         text "Deliverable: let AnsiAdapter consume the existing renderer-neutral SyntaxHighlighter boundary and emit terminal styles using the shared capture/accent and span-resolution policies. Wire the selected grammar set into the Bun Wasm package without implicitly linking the entire catalog. Honour colour-depth choices, preserve original code and retain plain-code fallback for unsupported languages or highlighting failure. Completion: tests cover selected languages, unknown captures, span precedence and bounds, multibyte source, failure fallback and supported terminal colour depths; the selected configuration also builds for wasm32-unknown-unknown."
                     }
+
+                    {
+                        at 2026-12-11T23:08:02.521397Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
                 )
             }
 

@@ -13,6 +13,18 @@ crate-type = ["cdylib"]
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = ['-O', '-all']
 
+[features]
+default = []
+highlight = ["markdawn/highlight", "dep:ntreesitter-catalog"]
+bun-languages = ["lang-rust", "lang-javascript", "lang-typescript", "lang-tsx", "lang-json", "lang-python", "lang-bash"]
+lang-rust = ["highlight", "ntreesitter-catalog/rust"]
+lang-javascript = ["highlight", "ntreesitter-catalog/javascript"]
+lang-typescript = ["highlight", "ntreesitter-catalog/typescript"]
+lang-tsx = ["highlight", "ntreesitter-catalog/tsx"]
+lang-json = ["highlight", "ntreesitter-catalog/json"]
+lang-python = ["highlight", "ntreesitter-catalog/python"]
+lang-bash = ["highlight", "ntreesitter-catalog/bash"]
+
 [dependencies]
 # No diagram engines in core. pikchr and typst (and the diagram fonts
 # their SVG text-outlining pulls in) are separately-built, lazily-loaded
@@ -20,9 +32,11 @@ wasm-opt = ['-O', '-all']
 # arrive as plain `<pre><code class="language-…">`; the frontend swaps in
 # rendered SVG on demand. graphviz needs libc (emscripten only).
 markdawn = { path = "../..", default-features = false, features = [
-    "serde",
+    "serde", "ansi",
 ] }
 wasm-bindgen = "0.2"
 indexmap = "2"
+js-sys = "0.3"
 serde = { version = "1", features = ["derive"] }
 serde-wasm-bindgen = "0.6"
+ntreesitter-catalog = { git = "https://github.com/necessary-nu/ntreesitter", optional = true, default-features = false }
