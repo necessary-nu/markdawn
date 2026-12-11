@@ -2649,6 +2649,13 @@ children (
                         kind @decision
                         text "Module building and core loading form one integration boundary: replacing static grammars changes existing highlighting immediately. Both implementation nodes depend on the contract and will be delivered together; acceptance depends on both. This avoids an intermediate package that builds but loses highlighting."
                     }
+
+                    {
+                        at 2026-12-11T23:50:19.454927Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "The integrated feature commit delivered runtime loading; this build delivery also verifies every provider import against the core or loader and rejects missing required injection providers before packing. Native verification passed 1047 tests (9 existing skips), including descriptor byte/option fidelity; all 23 Bun tests passed for the default selection."
+                    }
                 )
             }
 

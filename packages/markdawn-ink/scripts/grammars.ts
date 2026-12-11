@@ -60,6 +60,16 @@ ${languages.map(language => `#[cfg(feature = "${feature(language)}")] ${crate(la
   const metadata = await new Response(native.stdout).text();
   if (await native.exited !== 0) throw new Error('Grammar metadata build failed');
   const grammars = JSON.parse(metadata) as Grammar[];
+  for (const grammar of grammars) {
+    for (const target of grammar.injections) {
+      if (target.required && !grammars.some(candidate => candidate.id === target.id || candidate.injectionAliases.includes(target.id))) {
+        throw new Error(`${grammar.id} requires the ${target.id} grammar; include it in --languages`);
+      }
+    }
+  }
+  const core = new WebAssembly.Module(await Bun.file(resolve(output, 'markdawn_wasm_bindgen_bg.wasm')).arrayBuffer());
+  const hostSymbols = new Set(WebAssembly.Module.exports(core).map(value => value.name));
+  const loaderSymbols = new Set(['memory', '__indirect_function_table', '__stack_pointer', '__memory_base', '__table_base']);
   const pluginEnv = {...env,
     CARGO_TARGET_DIR: resolve(repository, 'target/bun-grammar-modules'),
     CFLAGS_wasm32_unknown_unknown: `${env.CFLAGS_wasm32_unknown_unknown ?? ''} -fPIC`,
@@ -78,6 +88,13 @@ ${languages.map(language => `#[cfg(feature = "${feature(language)}")] ${crate(la
       || exports.some(entry => entry.name.startsWith('ts_parser_') || entry.name === 'memory')
       || !exports.some(entry => entry.name === `nts_init_${language.replaceAll('-', '_')}`)) {
       throw new Error(`Invalid grammar side module: ${language}`);
+    }
+    for (const imported of WebAssembly.Module.imports(module)) {
+      const provided = imported.module === 'env'
+        ? loaderSymbols.has(imported.name) || hostSymbols.has(imported.name)
+        : (imported.module === 'GOT.func' || imported.module === 'GOT.mem')
+          && (hostSymbols.has(imported.name) || exports.some(value => value.name === imported.name));
+      if (!provided) throw new Error(`Unresolved grammar import: ${language}: ${imported.module}.${imported.name}`);
     }
     await Bun.write(resolve(directory, `${language}.wasm`), bytes);
   }
