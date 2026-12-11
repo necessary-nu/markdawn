@@ -2,6 +2,7 @@ import {resolve} from 'node:path';
 import {build} from './build';
 
 // [spec:mw:req:bun-ink.acceptance]
+// [spec:mw:req:bun-ink.modularity-acceptance]
 async function verify() {
   await build();
   const root = resolve(import.meta.dir, '..');

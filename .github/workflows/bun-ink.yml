@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        languages: [default, none, rust]
+        languages: [default, none, rust, 'html,javascript']
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -37,6 +37,8 @@ jobs:
           else
             bun run --cwd packages/markdawn-ink verify --languages=${{ matrix.languages }}
           fi
-      - name: Native ANSI regressions
+      - name: Native ANSI and provider regressions
         if: matrix.languages == 'default'
-        run: cargo test -p markdawn --no-default-features --features ansi --lib adapter::ansi
+        run: |
+          cargo test -p markdawn --no-default-features --features ansi --lib adapter::ansi
+          cargo test -p markdawn-wasm-provider

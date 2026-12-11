@@ -13,6 +13,7 @@ async function run(command: string[], cwd: string) {
 
 // [spec:mw:req:bun-ink.package/test]
 // [spec:mw:req:bun-ink.grammar-loading/test]
+// [spec:mw:req:bun-ink.modularity-acceptance/test]
 test('packed exports load outside the checkout with real Wasm', async () => {
   const temporary = await mkdtemp(resolve(tmpdir(), 'markdawn-ink-'));
   try {
@@ -89,16 +90,40 @@ test('packed exports load outside the checkout with real Wasm', async () => {
         return localFetch(input, init);
       };
       const {Markdown} = await import('@necessary/markdawn-ink');
+      const {availableLanguages, loadedLanguages, parseToAnsi, loadLanguage} = await import('@necessary/markdawn-ink/ansi');
+      const assert = (await import('node:assert/strict')).default;
+      assert.deepEqual(loadedLanguages(), []);
       const React = await import('react');
       const {render} = await import('ink');
       const {Writable} = await import('node:stream');
       let frames = '';
       const stdout = new Writable({write(chunk, encoding, callback) {frames += chunk; callback();}});
       stdout.columns = 80;
-      const app = render(React.createElement(Markdown, {source: '**installed**'}), {stdout, debug: true, patchConsole: false, exitOnCtrlC: false});
-      await app.waitUntilRenderFlush();
+      const id = availableLanguages()[0];
+      const fence = String.fromCharCode(96).repeat(3);
+      const source = '**installed**' + (id ? ['','', fence + id, 'const value = "hello";', fence].join('\\n') : '');
+      let completed = false;
+      async function* chunks() {
+        for (const piece of source.split('\\n')) yield piece + '\\n';
+        completed = true;
+      }
+      const app = render(React.createElement(Markdown, {stream: chunks()}), {stdout, debug: true, patchConsole: false, exitOnCtrlC: false});
+      for (let attempt = 0; attempt < 100; attempt++) {
+        await app.waitUntilRenderFlush();
+        if (completed && (!id || loadedLanguages().includes(id))) break;
+        await Bun.sleep(5);
+      }
       app.unmount();
       if (!Bun.stripANSI(frames).includes('installed')) throw new Error('Ink did not render');
+      assert.ok(completed);
+      if (id) {
+        assert.ok(loadedLanguages().includes(id));
+        assert.ok(Bun.stripANSI(frames).includes('const value'));
+        const cached = loadedLanguages();
+        loadLanguage(id);
+        parseToAnsi(source);
+        assert.deepEqual(loadedLanguages(), cached);
+      }
       console.log('ink okay');
     `);
     expect(await run([process.execPath, '--no-install', inkConsumer], elsewhere)).toContain('ink okay');

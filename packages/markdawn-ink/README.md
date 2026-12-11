@@ -22,17 +22,27 @@ It emits matching Wasm/glue, JavaScript and declarations into `wasm/` and `dist/
 Rust release optimization is enabled; the optional wasm-opt pass is skipped.
 Generated output is ignored by git and source coverage.
 
-The default grammars are Rust, JavaScript, TypeScript, TSX, JSON, Python and Bash.
-Replace that selection explicitly, or omit all grammars:
+The core contains no grammars. Each selected language is a separate Wasm file
+under `wasm/grammars/`, sharing the core's Tree-sitter runtime and dynamic
+registry. The default package contains eight Wasm files: one core plus Rust,
+JavaScript, TypeScript, TSX, JSON, Python and Bash. Importing the package loads
+the core; a grammar loads on its first highlighted code block and is cached.
+
+Replace the selection with language IDs from the ntreesitter catalog, or omit
+all grammars. Selected injection dependencies load with their parent language:
 
 ```sh
 bun run --cwd packages/markdawn-ink build --languages=rust,json
+bun run --cwd packages/markdawn-ink build --languages=html,javascript
 bun run --cwd packages/markdawn-ink build --languages=none
 bun run --cwd packages/markdawn-ink build --dev
 ```
 
-`--dev` speeds up local builds. `wasm/build-info.json` records the grammar
-selection and binding version. No language catalog or Wasm download occurs at
+`--dev` speeds up core builds; grammar modules always use release optimization.
+`wasm/build-info.json` records the selection and binding version;
+`wasm/grammars/manifest.json` records provider identities, aliases and injections.
+Rebuilding with a smaller selection removes obsolete grammar files.
+No language catalog or Wasm download occurs at
 runtime. All assets resolve relative to the installed package, independent of
 working directory. Bundlers must preserve the adjacent `wasm/` directory.
 Standalone `bun build --compile` embedding is not supported by this package.
@@ -104,6 +114,26 @@ Rendering is synchronous; batching very small stream chunks reduces repeated
 parsing and React updates. The Wasm module and compiled grammar registry are
 shared for the life of the process; disposal releases parser-owned allocations.
 
+Grammar loading is synchronous and automatic. To preload a language before a
+latency-sensitive render, or inspect what has loaded:
+
+```ts
+import {availableLanguages, loadedLanguages, loadLanguage} from '@necessary/markdawn-ink/ansi';
+
+availableLanguages(); // IDs included in this package build
+loadedLanguages();    // IDs loaded in this process
+loadLanguage('rs');   // true; aliases share the canonical language's cache
+```
+
+`loadLanguage` returns false for an unselected or unknown language and throws
+for a broken module. Rendering instead preserves plain source and records a
+diagnostic in `AnsiParser.takeDiagnostics()`. Failed automatic loads are cached;
+after repairing a missing or corrupt asset, `loadLanguage` explicitly retries.
+Use `setOptions` to rerender an existing parser's retained blocks after loading.
+Successful modules and their registry storage remain loaded for the process
+lifetime. Unselected optional embedded languages retain plain text and produce
+diagnostics; include their providers to highlight them.
+
 Images use alt text, math and diagrams retain their source, and raw HTML is
 omitted. Literal terminal controls are removed except newline and tab (expanded
 at four-column stops), including within `ansi` and `terminal` fences. Unknown or
@@ -125,6 +155,9 @@ Network fetches are blocked in those consumers; Ink's embedded data-URL Wasm
 remains allowed. No Wasm or Ink implementation is mocked.
 
 The example displays complete and streamed documents; Ctrl-C exits. CI runs the
-same verification command for the default grammars, `--languages=none`, and
-`--languages=rust`. Use `verify --dev` for faster local iteration. Unit and
+same verification command for the default grammars, `--languages=none`,
+`--languages=rust`, and `--languages=html,javascript` for embedded-language
+highlighting. The checks cover demand loading, aliases, cache reuse, late
+registration and recovery from missing or corrupt module files.
+Use `verify --dev` for faster local iteration. Unit and
 integration checks can be rerun after a build with `bun test` in this directory.

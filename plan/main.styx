@@ -2699,6 +2699,21 @@ children (
                     main ([spec:mw:req:bun-ink.modularity-acceptance])
                 }
                 deps (bun-ink.grammar-modules bun-ink.grammar-loading)
+                log (
+                    {
+                        at 2026-12-11T23:51:01.970023Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-11T23:53:09.418393Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "Release verification passed all 23 Bun tests for default, empty, Rust-only, and HTML+JavaScript selections. The core Wasm was byte-identical across all four selections (5,456,226 bytes); default output has one core plus seven provider Wasm files. Packed consumers ran outside the checkout with network fetches blocked, including Ink streaming and a shared cache across root and /ansi imports. Missing/corrupt module recovery, aliases, late registration and embedded JavaScript passed. Native checks passed 1047 tests with 9 existing skips; targeted provider/binding clippy passed. CI now runs all four selections and native provider regressions."
+                    }
+                )
             }
         )
         log (

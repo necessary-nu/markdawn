@@ -22,8 +22,9 @@ opt-in:
 | `tracey`     | tracey spec-coverage annotations                           |
 
 `highlight` on its own ships the highlighting machinery with no
-languages linked, which is what the Swift and Android targets want —
-they load grammars at runtime from plugin libraries. The default
+languages linked. Swift and Android load native grammar plugins at runtime;
+the Bun package loads separate grammar Wasm modules into a shared runtime.
+The default
 `highlight-all-languages` adds every language in the ntreesitter
 catalog.
 
@@ -139,6 +140,7 @@ crates/
   markdawn-render-pikchr/
   markdawn-render-typst/
   markdawn-wasm-bindgen/      browser and Bun ANSI bindings (wasm-bindgen)
+  markdawn-wasm-provider/     constant grammar descriptors for Bun Wasm modules
   markdawn-wasm-emscripten/   browser bindings (emscripten)
   markdawn-wasm-pikchr/
   markdawn-swift/             staticlib + C header for the Swift/UIKit target

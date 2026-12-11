@@ -1161,6 +1161,13 @@ impl_evidence (
         {id bun-ink.component, version 0}
         {id bun-ink.resize, version 0}
     )}
+    {id bun-ink.modularity-acceptance, covered_rules (
+        bun-ink.modularity-acceptance
+    ), covered_claims (
+        {impl_name main, rule bun-ink.modularity-acceptance}
+    ), rule_versions_seen (
+        {id bun-ink.modularity-acceptance, version 0}
+    )}
     {id bun-ink.terminal-layout, covered_rules (
         ansi.adapter.wrapping
         bun-ink.overflow
