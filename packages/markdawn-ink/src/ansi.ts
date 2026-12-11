@@ -1,4 +1,5 @@
 import {AnsiParser as WasmAnsiParser, parseToAnsi as wasmParseToAnsi} from '../wasm/markdawn_wasm_bindgen.js';
+export {availableLanguages, loadedLanguages, loadLanguage} from './grammars';
 
 // [spec:mw:def:bun-ink.ansi-api]
 export interface AnsiOptions {

@@ -2635,6 +2635,21 @@ children (
                     main ([spec:mw:req:bun-ink.grammar-modules])
                 }
                 deps (bun-ink.modularity-contract)
+                log (
+                    {
+                        at 2026-12-11T23:37:22.900877Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-11T23:41:02.600982Z
+                        author "brendan@necessary.nu"
+                        kind @decision
+                        text "Module building and core loading form one integration boundary: replacing static grammars changes existing highlighting immediately. Both implementation nodes depend on the contract and will be delivered together; acceptance depends on both. This avoids an intermediate package that builds but loses highlighting."
+                    }
+                )
             }
 
             {
@@ -2644,7 +2659,29 @@ children (
                 implements {
                     main ([spec:mw:req:bun-ink.grammar-loading])
                 }
-                deps (bun-ink.grammar-modules)
+                deps (bun-ink.modularity-contract)
+                log (
+                    {
+                        at 2026-12-11T23:41:02.692206Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-11T23:41:02.692206Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "single-flight overridden: started while bun-ink.grammar-modules had uncommitted WIP"
+                    }
+
+                    {
+                        at 2026-12-11T23:47:22.298758Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "Implemented local synchronous Wasm side-module loading into the core's memory, stack, function table and DynamicRegistry. The loader uses ntreesitter's existing C provider validation, caches canonical IDs and aliases, loads selected injection dependencies, preserves diagnostics on failures and supports explicit retries. Verified all seven default languages and HTML with embedded JavaScript; empty and Rust-only builds also passed the complete 23-test Bun suite."
+                    }
+                )
             }
 
             {
@@ -2654,7 +2691,7 @@ children (
                 implements {
                     main ([spec:mw:req:bun-ink.modularity-acceptance])
                 }
-                deps (bun-ink.grammar-loading)
+                deps (bun-ink.grammar-modules bun-ink.grammar-loading)
             }
         )
         log (

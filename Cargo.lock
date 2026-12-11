@@ -4305,7 +4305,9 @@ dependencies = [
  "indexmap",
  "js-sys",
  "markdawn",
+ "ntreesitter",
  "ntreesitter-catalog",
+ "ntreesitter-plugin",
  "serde",
  "serde-wasm-bindgen",
  "wasm-bindgen",
@@ -4325,6 +4327,17 @@ version = "0.1.0"
 dependencies = [
  "markdawn",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "markdawn-wasm-provider"
+version = "0.1.0"
+dependencies = [
+ "ntreesitter-abi",
+ "ntreesitter-plugin",
+ "ntreesitter-provider",
+ "nts-lang-json",
+ "serde_json",
 ]
 
 [[package]]

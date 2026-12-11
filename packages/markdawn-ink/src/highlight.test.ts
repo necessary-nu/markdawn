@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {AnsiParser, parseToAnsi} from './ansi';
+import {AnsiParser, availableLanguages, parseToAnsi} from './ansi';
 
 const samples = {
   rust: 'fn main() { let x = "hello"; }',
@@ -9,11 +9,12 @@ const samples = {
   json: '{"name": "hello", "count": 42}',
   python: 'def main():\n    return "hello"',
   bash: 'if true; then echo "hello"; fi',
+  html: '<div title="hello">world</div>',
 };
 
 // [spec:mw:req:bun-ink.highlighting/test]
 test('selected Wasm grammars highlight without changing source', () => {
-  const selected = process.env.MARKDAWN_TEST_LANGUAGES?.split(',') ?? Object.keys(samples);
+  const selected = process.env.MARKDAWN_TEST_LANGUAGES?.split(',') ?? availableLanguages();
   for (const [language, code] of Object.entries(samples)) {
     const source = `\`\`\`${language}\n${code}\n\`\`\`\n`;
     const plain = parseToAnsi(source, {highlight: false});

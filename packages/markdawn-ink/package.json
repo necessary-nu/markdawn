@@ -24,6 +24,8 @@
     "wasm/*.d.ts",
     "wasm/package.json",
     "wasm/build-info.json",
+    "wasm/grammars/*.wasm",
+    "wasm/grammars/manifest.json",
     "README.md"
   ],
   "scripts": {

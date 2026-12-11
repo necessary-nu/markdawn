@@ -12,6 +12,7 @@ async function run(command: string[], cwd: string) {
 }
 
 // [spec:mw:req:bun-ink.package/test]
+// [spec:mw:req:bun-ink.grammar-loading/test]
 test('packed exports load outside the checkout with real Wasm', async () => {
   const temporary = await mkdtemp(resolve(tmpdir(), 'markdawn-ink-'));
   try {
@@ -35,12 +36,46 @@ test('packed exports load outside the checkout with real Wasm', async () => {
         if (!String(input).startsWith('data:')) throw new Error('Runtime network access');
         return localFetch(input, init);
       };
-      const {AnsiParser, parseToAnsi} = await import('@necessary/markdawn-ink/ansi');
+      const {AnsiParser, parseToAnsi, availableLanguages, loadedLanguages, loadLanguage} = await import('@necessary/markdawn-ink/ansi');
+      const assert = (await import('node:assert/strict')).default;
+      const fs = await import('node:fs');
+      assert.deepEqual(loadedLanguages(), []);
       if (typeof window !== 'undefined') throw new Error('Browser dependency');
       const parser = new AnsiParser();
       parser.pushStr('**installed**'); parser.finish();
       if (parser.renderAnsi() !== parseToAnsi('**installed**')) throw new Error('Wasm mismatch');
-      parser.free(); console.log('ansi okay');
+      parser.free();
+      assert.deepEqual(loadedLanguages(), []);
+      const id = availableLanguages()[0];
+      if (id) {
+        const path = ${JSON.stringify(installed)} + '/wasm/grammars/' + id + '.wasm';
+        const bytes = fs.readFileSync(path);
+        const fence = String.fromCharCode(96).repeat(3);
+        const source = [fence + id, 'const value = "hello";', fence].join('\\n');
+        const plain = parseToAnsi(source, {highlight: false});
+        const existing = new AnsiParser();
+        fs.unlinkSync(path);
+        existing.setSource(source);
+        assert.equal(existing.renderAnsi(), plain);
+        assert.ok(existing.takeDiagnostics().some(message => message.includes('Cannot load grammar')));
+        fs.writeFileSync(path, 'corrupt module');
+        assert.throws(() => loadLanguage(id), /Cannot load grammar/);
+        assert.equal(parseToAnsi(source), plain);
+        fs.writeFileSync(path, bytes);
+        assert.equal(parseToAnsi(source), plain);
+        assert.ok(!loadedLanguages().includes(id));
+        assert.equal(loadLanguage(id), true);
+        const cached = loadedLanguages();
+        fs.unlinkSync(path);
+        assert.equal(loadLanguage(id), true);
+        assert.deepEqual(loadedLanguages(), cached);
+        fs.writeFileSync(path, bytes);
+        existing.setOptions({highlight: true});
+        assert.equal(existing.renderAnsi(), parseToAnsi(source));
+        assert.deepEqual(existing.takeDiagnostics().filter(message => message.includes('Cannot load grammar')), []);
+        existing.free();
+      }
+      console.log('ansi okay');
     `);
     expect(await run([process.execPath, '--no-install', ansiConsumer], elsewhere)).toContain('ansi okay');
     for (const name of ['react', 'ink', '@types']) {
@@ -70,6 +105,10 @@ test('packed exports load outside the checkout with real Wasm', async () => {
     await Bun.write(resolve(fixture, 'consumer.tsx'), `
       import {Markdown, type MarkdownProps} from '@necessary/markdawn-ink';
       import {AnsiParser, parseToAnsi} from '@necessary/markdawn-ink/ansi';
+      import {availableLanguages, loadedLanguages, loadLanguage} from '@necessary/markdawn-ink/ansi';
+      const languages: string[] = availableLanguages();
+      const loaded: string[] = loadedLanguages();
+      const found: boolean = loadLanguage('rust');
       const props: MarkdownProps = {source: 'hello', width: 40, hyperlinks: true};
       const view = <Markdown {...props} />;
       using parser = new AnsiParser({colorDepth: 24});

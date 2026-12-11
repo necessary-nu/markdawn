@@ -8,6 +8,8 @@
 //! concrete owning wrappers instead.
 
 mod ansi;
+#[cfg(feature = "dynamic-grammars")]
+mod grammars;
 
 use indexmap::IndexMap;
 use markdawn::{self as md, Sink};

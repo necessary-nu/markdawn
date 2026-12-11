@@ -1,10 +1,23 @@
 import {existsSync} from 'node:fs';
 import {mkdir, rm} from 'node:fs/promises';
 import {dirname, resolve} from 'node:path';
+import {buildGrammars} from './grammars';
 
 const packageRoot = resolve(import.meta.dir, '..');
 const repository = resolve(packageRoot, '../..');
 const defaults = ['rust', 'javascript', 'typescript', 'tsx', 'json', 'python', 'bash'];
+
+async function catalogLanguages(): Promise<string[]> {
+  const command = Bun.spawn(['cargo', 'metadata', '--locked', '--format-version', '1',
+    '--manifest-path', resolve(repository, 'Cargo.toml'), '--no-default-features', '--features', 'highlight',
+    '--filter-platform', 'wasm32-unknown-unknown'], {stdout: 'pipe', stderr: 'inherit'});
+  const output = await new Response(command.stdout).text();
+  if (await command.exited !== 0) throw new Error('Cannot read ntreesitter catalog');
+  const metadata = JSON.parse(output) as {packages: {name: string; features: Record<string, string[]>}[]};
+  const languages = metadata.packages.find(pkg => pkg.name === 'ntreesitter-catalog')?.features.all;
+  if (!languages?.length) throw new Error('ntreesitter catalog has no language list');
+  return languages;
+}
 
 async function run(command: string[], env: Record<string, string | undefined>) {
   const child = Bun.spawn(command, {cwd: packageRoot, env, stdout: 'inherit', stderr: 'inherit'});
@@ -34,13 +47,21 @@ export async function build(args = process.argv.slice(2)) {
   for (const arg of args) if (arg !== '--dev' && !arg.startsWith('--languages=')) throw new Error(`Unknown build option: ${arg}`);
   const selection = args.find(arg => arg.startsWith('--languages='))?.slice('--languages='.length);
   const languages = selection === 'none' ? [] : selection === undefined ? defaults : [...new Set(selection.split(','))];
-  for (const language of languages) if (!defaults.includes(language)) throw new Error(`Unsupported grammar: ${language}`);
-  const env = compilerEnvironment(languages);
+  const catalog = languages.every(language => defaults.includes(language)) ? defaults : await catalogLanguages();
+  for (const language of languages) if (!/^[a-z0-9][a-z0-9-]*$/.test(language) || !catalog.includes(language)) throw new Error(`Unsupported grammar: ${language}`);
+  const env = compilerEnvironment(['runtime']);
   const wasm = resolve(packageRoot, 'wasm');
   const command = ['wasm-pack', 'build', resolve(repository, 'crates/markdawn-wasm-bindgen'), '--target', 'nodejs',
     args.includes('--dev') ? '--dev' : '--release', '--no-opt', '--out-dir', wasm, '--no-default-features'];
-  if (languages.length) command.push('--features', languages.map(language => `lang-${language}`).join(','));
-  await run(command, env);
+  command.push('--features', 'dynamic-grammars');
+  await run(command, {...env, RUSTFLAGS: `${env.RUSTFLAGS ?? ''} -C link-arg=--export-table -C link-arg=--growable-table -C link-arg=--export=__stack_pointer`});
+  const gluePath = resolve(wasm, 'markdawn_wasm_bindgen.js');
+  const glue = await Bun.file(gluePath).text();
+  if (!glue.includes('const wasm = new WebAssembly.Instance(')) throw new Error('Unsupported wasm-bindgen Node glue');
+  await Bun.write(gluePath, glue + '\nmodule.exports.__pluginHost = wasm;\n');
+  const declarationPath = resolve(wasm, 'markdawn_wasm_bindgen.d.ts');
+  await Bun.write(declarationPath, await Bun.file(declarationPath).text() + '\nexport const __pluginHost: WebAssembly.Exports;\n');
+  await buildGrammars(repository, wasm, languages, env, run);
   const metadataPath = resolve(wasm, 'package.json');
   const metadata = await Bun.file(metadataPath).json();
   await Bun.write(metadataPath, JSON.stringify({...metadata, type: 'commonjs'}, null, 2) + '\n');
@@ -52,7 +73,7 @@ export async function build(args = process.argv.slice(2)) {
   await rm(resolve(packageRoot, 'dist'), {recursive: true, force: true});
   await mkdir(resolve(packageRoot, 'dist'), {recursive: true});
   const result = await Bun.build({entrypoints: [resolve(packageRoot, 'src/index.tsx'), resolve(packageRoot, 'src/ansi.ts')],
-    outdir: resolve(packageRoot, 'dist'), target: 'bun', format: 'esm', packages: 'external',
+    outdir: resolve(packageRoot, 'dist'), target: 'bun', format: 'esm', splitting: true, packages: 'external',
     external: ['../wasm/markdawn_wasm_bindgen.js']});
   if (!result.success) throw new AggregateError(result.logs, 'JavaScript build failed');
   await run([process.execPath, 'x', '--no-install', 'tsc', '--project', 'tsconfig.build.json'], env);

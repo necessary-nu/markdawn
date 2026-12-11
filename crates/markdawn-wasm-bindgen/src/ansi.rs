@@ -67,7 +67,11 @@ impl Options {
                 _ => md::ColorDepth::Ansi256,
             },
         });
-        #[cfg(feature = "highlight")]
+        #[cfg(feature = "dynamic-grammars")]
+        if self.highlight {
+            return adapter.with_highlighter(crate::grammars::highlighter());
+        }
+        #[cfg(all(feature = "highlight", not(feature = "dynamic-grammars")))]
         if self.highlight {
             return match md::Highlighter::new() {
                 Ok(highlighter) => adapter.with_highlighter(highlighter),

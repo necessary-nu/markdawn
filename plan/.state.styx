@@ -1061,6 +1061,7 @@ assertions (
     {id deps, kind @doing, author "brendan@necessary.nu", at 2026-11-02T23:41:11.610226Z}
     {id bun-ink.contract, kind @complete, author "brendan@necessary.nu", at 2026-12-11T22:46:14.649678Z}
     {id bun-ink.modularity-contract, kind @complete, author "brendan@necessary.nu", at 2026-12-11T23:37:11.433109Z}
+    {id bun-ink.grammar-modules, kind @doing, author "brendan@necessary.nu", at 2026-12-11T23:37:22.900877Z}
 )
 
 impl_evidence (
@@ -1126,6 +1127,13 @@ impl_evidence (
         {id bun-ink.fallbacks, version 0}
         {id bun-ink.lifecycle, version 0}
         {id bun-ink.streaming, version 0}
+    )}
+    {id bun-ink.grammar-loading, covered_rules (
+        bun-ink.grammar-loading
+    ), covered_claims (
+        {impl_name main, rule bun-ink.grammar-loading}
+    ), rule_versions_seen (
+        {id bun-ink.grammar-loading, version 0}
     )}
     {id bun-ink.highlighting, covered_rules (
         bun-ink.highlighting
