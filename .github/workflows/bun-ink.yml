@@ -1,0 +1,42 @@
+name: Bun and Ink
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        languages: [default, none, rust]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm
+          cargo install wasm-pack --version 0.15.0 --locked
+      - name: Install JavaScript dependencies
+        run: bun install --cwd packages/markdawn-ink --frozen-lockfile
+      - name: Build and verify the installed package
+        env:
+          CC_wasm32_unknown_unknown: clang
+          AR_wasm32_unknown_unknown: llvm-ar
+        run: |
+          if [ "${{ matrix.languages }}" = default ]; then
+            bun run --cwd packages/markdawn-ink verify
+          else
+            bun run --cwd packages/markdawn-ink verify --languages=${{ matrix.languages }}
+          fi
+      - name: Native ANSI regressions
+        if: matrix.languages == 'default'
+        run: cargo test -p markdawn --no-default-features --features ansi --lib adapter::ansi

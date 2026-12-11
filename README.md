@@ -42,6 +42,15 @@ The `graphviz` feature builds graphviz from the vendored submodule via
 CMake. Requires `cmake`, `bison`, and `flex` on PATH (`brew install
 cmake bison flex` on macOS).
 
+### Bun and Ink
+
+[`@necessary/markdawn-ink`](packages/markdawn-ink/README.md) provides an Ink
+`Markdown` component and an independent `/ansi` API, backed by WebAssembly.
+It supports streaming, Unicode terminal widths, resizing, selectable syntax
+highlighting and OSC 8 clickable links. Build and verify with
+`bun run --cwd packages/markdawn-ink verify` after installing the documented
+prerequisites. Run `bun run --cwd packages/markdawn-ink example` for a demo.
+
 ### Wasm
 
 | feature       | `wasm32-unknown-unknown` | `wasm32-unknown-emscripten` |
@@ -129,7 +138,7 @@ crates/
   markdawn-render-graphviz/   standalone wasm render shim, one per engine
   markdawn-render-pikchr/
   markdawn-render-typst/
-  markdawn-wasm-bindgen/      browser bindings (wasm-bindgen)
+  markdawn-wasm-bindgen/      browser and Bun ANSI bindings (wasm-bindgen)
   markdawn-wasm-emscripten/   browser bindings (emscripten)
   markdawn-wasm-pikchr/
   markdawn-swift/             staticlib + C header for the Swift/UIKit target

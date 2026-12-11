@@ -30,7 +30,9 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "build": "bun scripts/build.ts",
-    "prepack": "bun run build"
+    "prepack": "bun run build",
+    "verify": "bun scripts/verify.ts",
+    "example": "bun examples/demo.tsx"
   },
   "peerDependencies": {
     "ink": "^8.0.0",

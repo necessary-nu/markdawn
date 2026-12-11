@@ -10,7 +10,7 @@ From the repository root, install Bun dependencies and build the package:
 ```sh
 bun install --cwd packages/markdawn-ink --frozen-lockfile
 rustup target add wasm32-unknown-unknown
-cargo install wasm-pack --locked
+cargo install wasm-pack --version 0.15.0 --locked
 bun run --cwd packages/markdawn-ink build
 ```
 
@@ -100,9 +100,31 @@ Map: replace existing values without moving their IDs, and remove deletions.
 `takeDiagnostics()` drains highlighting diagnostics. `finish()` and `free()` are
 idempotent; all other methods reject use after disposal. The API never writes to
 stdout. Strings and retained parsed content live in Wasm memory until disposal.
+Rendering is synchronous; batching very small stream chunks reduces repeated
+parsing and React updates. The Wasm module and compiled grammar registry are
+shared for the life of the process; disposal releases parser-owned allocations.
 
 Images use alt text, math and diagrams retain their source, and raw HTML is
 omitted. Literal terminal controls are removed except newline and tab (expanded
 at four-column stops), including within `ansi` and `terminal` fences. Unknown or
 unselected languages preserve plain code. Terminal output does not provide the
 browser renderer's images, interactive widgets, or graphical diagrams.
+
+## Verify and try it
+
+```sh
+bun run --cwd packages/markdawn-ink verify
+bun run --cwd packages/markdawn-ink example
+```
+
+Verification builds release artifacts, checks TypeScript (including a consumer
+of the packed declarations), and runs the real Wasm/Ink tests. The tarball is
+unpacked into a temporary consumer outside the checkout; its ANSI entry is
+loaded without React/Ink installed, then its root entry renders through Ink.
+Network fetches are blocked in those consumers; Ink's embedded data-URL Wasm
+remains allowed. No Wasm or Ink implementation is mocked.
+
+The example displays complete and streamed documents; Ctrl-C exits. CI runs the
+same verification command for the default grammars, `--languages=none`, and
+`--languages=rust`. Use `verify --dev` for faster local iteration. Unit and
+integration checks can be rerun after a build with `bun test` in this directory.

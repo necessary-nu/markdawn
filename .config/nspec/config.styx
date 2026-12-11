@@ -16,9 +16,9 @@ specs (
         impls ({
             name main,
             languages (@rust @typescript),
-            include (src/**/*.rs crates/**/*.rs tests/**/*.rs packages/markdawn-ink/src/**/*.ts packages/markdawn-ink/src/**/*.tsx packages/markdawn-ink/scripts/**/*.ts packages/markdawn-ink/tests/**/*.ts packages/markdawn-ink/tests/**/*.tsx),
+            include (packages/markdawn-ink/examples/**/*.tsx src/**/*.rs crates/**/*.rs tests/**/*.rs packages/markdawn-ink/src/**/*.ts packages/markdawn-ink/src/**/*.tsx packages/markdawn-ink/scripts/**/*.ts packages/markdawn-ink/tests/**/*.ts packages/markdawn-ink/tests/**/*.tsx),
             exclude (target/** crates/markdawn-graphviz/vendor/**),
-            test_include (packages/markdawn-ink/scripts/**/*.test.ts packages/markdawn-ink/src/**/*.test.ts packages/markdawn-ink/src/**/*.test.tsx tests/**/*.rs crates/*/tests/**/*.rs packages/markdawn-ink/tests/**/*.ts packages/markdawn-ink/tests/**/*.tsx)
+            test_include (packages/markdawn-ink/examples/**/*.test.tsx packages/markdawn-ink/scripts/**/*.test.ts packages/markdawn-ink/src/**/*.test.ts packages/markdawn-ink/src/**/*.test.tsx tests/**/*.rs crates/*/tests/**/*.rs packages/markdawn-ink/tests/**/*.ts packages/markdawn-ink/tests/**/*.tsx)
         })
     }
     {

@@ -20,6 +20,25 @@ platforms (
             }
         }
     }
+    {
+        platform "typescript/bun"
+        files (packages/markdawn-ink/src/**/*.ts packages/markdawn-ink/src/**/*.tsx packages/markdawn-ink/scripts/**/*.ts packages/markdawn-ink/examples/**/*.tsx packages/markdawn-ink/*.json packages/markdawn-ink/bun.lock)
+        checks {
+            // Wasm and declarations depend on Rust inputs outside this platform.
+            build {
+                cmd "bun run --cwd packages/markdawn-ink build --dev"
+                witness false
+            }
+            test {
+                cmd "bun test packages/markdawn-ink/src packages/markdawn-ink/scripts packages/markdawn-ink/examples"
+                witness false
+            }
+            typecheck {
+                cmd "bun run --cwd packages/markdawn-ink typecheck"
+                witness false
+            }
+        }
+    }
 )
 
 commit {

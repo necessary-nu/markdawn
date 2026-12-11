@@ -2594,6 +2594,13 @@ children (
                         kind @note
                         text "Deliverable: end-to-end checks that execute the generated Wasm package and the real Ink component under Bun, plus a working example and installation/build instructions. Exercise basic Markdown, streaming and completion, Unicode widths, syntax highlighting, terminal resizing, rich-content fallbacks, expected failures and cleanup. Verify the supported Bun/Ink combination using the delivered package rather than a mocked Wasm surface. Wire the documented verification command into the appropriate checks or CI, keeping a long-running integration build outside fast commit checks. Completion: the actual package and example pass the supported runtime checks and the implementation and verification sites satisfy the contract's coverage requirements."
                     }
+
+                    {
+                        at 2026-12-11T23:21:36.932056Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
                 )
             }
         )
