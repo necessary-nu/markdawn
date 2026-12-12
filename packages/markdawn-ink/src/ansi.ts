@@ -1,13 +1,19 @@
-import {AnsiParser as WasmAnsiParser, parseToAnsi as wasmParseToAnsi} from '../wasm/markdawn_wasm_bindgen.js';
+import {
+  AnsiParser as WasmAnsiParser,
+  highlightToAnsi as wasmHighlightToAnsi,
+  parseToAnsi as wasmParseToAnsi,
+} from '../wasm/markdawn_wasm_bindgen.js';
 export {availableLanguages, loadedLanguages, loadLanguage} from './grammars';
 
-// [spec:mw:def:bun-ink.ansi-api]
+// [spec:mw:def:bun-ink.ansi-api+1]
 export interface AnsiOptions {
   width?: number;
   colorDepth?: 16 | 256 | 24;
   hyperlinks?: boolean;
   highlight?: boolean;
   maxInputBytes?: number;
+  /** `'omit'` (default) drops raw HTML; `'literal'` shows its source as plain text. */
+  rawHtml?: 'omit' | 'literal';
 }
 
 export type AnsiEvent =
@@ -22,6 +28,18 @@ function wasmOptions(options?: AnsiOptions | null): AnsiOptions | null | undefin
 export function parseToAnsi(source: string, options?: AnsiOptions | null): string {
   if (typeof source !== 'string') throw new TypeError('source must be a string');
   return wasmParseToAnsi(source, wasmOptions(options));
+}
+
+/**
+ * Highlight `code` as `language` without Markdown: syntax colours, tabs
+ * expanded and lines wrapped to `width`, with no code-block background.
+ * An unknown or unselected language returns the code uncoloured.
+ */
+// [spec:mw:def:bun-ink.ansi-api+1]
+export function highlightToAnsi(code: string, language: string, options?: AnsiOptions | null): string {
+  if (typeof code !== 'string') throw new TypeError('code must be a string');
+  if (typeof language !== 'string') throw new TypeError('language must be a string');
+  return wasmHighlightToAnsi(code, language, wasmOptions(options));
 }
 
 // [spec:mw:req:bun-ink.lifecycle]

@@ -1,5 +1,5 @@
 import {describe, expect, test} from 'bun:test';
-import {AnsiParser, parseToAnsi, type AnsiEvent} from './ansi';
+import {AnsiParser, availableLanguages, highlightToAnsi, parseToAnsi, type AnsiEvent} from './ansi';
 
 const plain = (value: string) => Bun.stripANSI(value);
 function reduce(blocks: Map<string, string>, events: AnsiEvent[]) {
@@ -11,16 +11,17 @@ function reduce(blocks: Map<string, string>, events: AnsiEvent[]) {
 }
 
 describe('real Wasm ANSI bindings', () => {
-  // [spec:mw:def:bun-ink.ansi-api/test]
+  // [spec:mw:def:bun-ink.ansi-api+1/test]
   test('renders styles, links and validates all option values', () => {
     expect(parseToAnsi('**bold**')).toContain('\x1b[1m');
     expect(plain(parseToAnsi('[link](https://example.com)'))).toContain('link (https://example.com)');
     expect(parseToAnsi('[link](https://example.com)', {hyperlinks: true})).toContain('\x1b]8;;https://example.com');
-    for (const options of [{width: 0}, {width: -1}, {width: 1.5}, {colorDepth: 8}, {maxInputBytes: 0}, {highlight: 'yes'}, {surprise: true}]) {
+    for (const options of [{width: 0}, {width: -1}, {width: 1.5}, {colorDepth: 8}, {maxInputBytes: 0}, {highlight: 'yes'}, {rawHtml: 'shown'}, {surprise: true}]) {
       expect(() => parseToAnsi('x', options as never)).toThrow();
     }
     expect(parseToAnsi('x', null)).toBe(parseToAnsi('x'));
-    expect(parseToAnsi('x', {colorDepth: undefined, highlight: undefined})).toBe(parseToAnsi('x'));
+    expect(parseToAnsi('x', {colorDepth: undefined, highlight: undefined, rawHtml: undefined})).toBe(parseToAnsi('x'));
+    expect(parseToAnsi('x', {rawHtml: 'omit'})).toBe(parseToAnsi('x'));
     for (const colorDepth of [16, 256, 24] as const) expect(plain(parseToAnsi('x', {colorDepth}))).toContain('x');
   });
 
@@ -109,7 +110,7 @@ describe('real Wasm ANSI bindings', () => {
     }
   });
 
-  // [spec:mw:req:bun-ink.fallbacks/test]
+  // [spec:mw:req:bun-ink.fallbacks+1/test]
   test('rich content has terminal fallbacks and control traffic stays inert', () => {
     const source = '![a picture](https://example.com/a.png)\n\n$x^2$\n\n```dot\ndigraph { a -> b }\n```\n\n<div>hidden</div>\n\n```ansi\n\x1b[2Jtext\x07\n```\n\n&#27;[2J\n';
     const output = parseToAnsi(source);
@@ -119,6 +120,39 @@ describe('real Wasm ANSI bindings', () => {
     expect(plain(output)).not.toContain('hidden');
     expect(output).not.toContain('\x1b[2J');
     expect(output).not.toContain('\x07');
+  });
+
+  // [spec:mw:req:bun-ink.fallbacks+1/test]
+  // [spec:mw:req:ansi.adapter.raw-html/test]
+  test('raw HTML can be shown literally, with controls still removed', () => {
+    const source = 'Use the <Foo bar="1"> component.\n\n<Panel>\n&#27;[2J\n\nafter';
+    expect(plain(parseToAnsi(source))).toBe('Use the  component.\n\nafter\n\n');
+    const literal = parseToAnsi(source, {rawHtml: 'literal'});
+    expect(plain(literal)).toBe('Use the <Foo bar="1"> component.\n\n<Panel>\n&#27;[2J\n\nafter\n\n');
+    expect(parseToAnsi('<b>\x1b[2Jbold</b>', {rawHtml: 'literal'})).not.toContain('\x1b[2J');
+    using parser = new AnsiParser();
+    parser.setSource('<Foo>');
+    parser.setOptions({rawHtml: 'literal'});
+    expect(plain(parser.renderAnsi()).trim()).toBe('<Foo>');
+  });
+
+  // [spec:mw:def:bun-ink.ansi-api+1/test]
+  test('highlightToAnsi colours code without Markdown framing', () => {
+    const code = 'fn main() {\n\tlet x = "hello";\n}';
+    const plainCode = highlightToAnsi(code, 'rust', {highlight: false});
+    expect(plainCode).toBe('fn main() {\n    let x = "hello";\n}');
+    const colored = highlightToAnsi(code, 'rust');
+    expect(plain(colored)).toBe(plainCode);
+    expect(colored.includes('\x1b[38;5;')).toBe(availableLanguages().includes('rust'));
+    expect(colored).not.toContain('\x1b[48;');
+    expect(highlightToAnsi('# not markdown', 'unrecognised-language')).toBe('# not markdown');
+    expect(highlightToAnsi('a\x1b[2Jb\x07', 'text')).toBe('a[2Jb');
+    expect(plain(highlightToAnsi('alpha beta gamma', 'text', {width: 6}))).toBe('alpha \nbeta \ngamma');
+    if (availableLanguages().includes('diff')) {
+      expect(highlightToAnsi('-old\n+new', 'diff', {colorDepth: 24})).toContain('\x1b[38;2;');
+    }
+    expect(() => highlightToAnsi('12345', 'rust', {maxInputBytes: 4})).toThrow('maxInputBytes');
+    expect(() => highlightToAnsi('x', 'rust', {colorDepth: 8} as never)).toThrow();
   });
 });
 

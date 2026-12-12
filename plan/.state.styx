@@ -1,6 +1,6 @@
 schema_version 8
 
-last_sync_at 2026-12-12T11:24:27.913982Z
+last_sync_at 2026-12-12T11:25:33.220546Z
 
 rule_versions (
     {id adv:req:input.attribute-cap, version 0}
@@ -859,7 +859,7 @@ rule_versions (
     {id mw:req:ansi.to-html.text-and-controls, version 0}
     {id mw:req:bun-ink.acceptance, version 0}
     {id mw:req:bun-ink.cleanup, version 0}
-    {id mw:req:bun-ink.component, version 1}
+    {id mw:req:bun-ink.component, version 0}
     {id mw:req:bun-ink.fallbacks, version 1}
     {id mw:req:bun-ink.grammar-loading, version 0}
     {id mw:req:bun-ink.grammar-modules, version 0}
@@ -1130,8 +1130,8 @@ impl_evidence (
         {impl_name main, rule mw:req:bun-ink.lifecycle}
         {impl_name main, rule mw:req:bun-ink.streaming}
     ), rule_versions_seen (
-        {id mw:def:bun-ink.ansi-api, version 0}
-        {id mw:req:bun-ink.fallbacks, version 0}
+        {id mw:def:bun-ink.ansi-api, version 1}
+        {id mw:req:bun-ink.fallbacks, version 1}
         {id mw:req:bun-ink.lifecycle, version 0}
         {id mw:req:bun-ink.streaming, version 0}
     )}

@@ -17,15 +17,21 @@ loading React or Ink. Standalone executable embedding is separate work.
 
 ## ANSI API
 
-> [spec:mw:def:bun-ink.ansi-api]
+> [spec:mw:def:bun-ink.ansi-api+1]
 > `parseToAnsi(source, options?)` returns an ANSI string. `AnsiParser` accepts
 > options at construction and exposes `pushStr`, `finish`, `takeEvents`,
 > `renderAnsi`, `setOptions`, `setSource` and `free`. Options are `width`
 > (positive integer columns, omitted for unbounded output), `colorDepth`
 > (`16`, `256` or `24`, default `256`), `hyperlinks` (default false),
-> `highlight` (default true), and `maxInputBytes` (positive integer, default
-> 1048576). Null options have the same meaning as omission. Invalid options
-> raise a JS Error without changing the parser's existing options.
+> `highlight` (default true), `maxInputBytes` (positive integer, default
+> 1048576) and `rawHtml` (`'omit'` or `'literal'`, default `'omit'`). Null
+> options have the same meaning as omission. Invalid options raise a JS Error
+> without changing the parser's existing options.
+> `highlightToAnsi(code, language, options?)` renders code without Markdown:
+> syntax colours for a packaged language, tabs expanded and lines wrapped to
+> `width`, with no code-block label or background. It takes the same options;
+> an unknown or unselected language, or `highlight: false`, returns the code
+> uncoloured, and `maxInputBytes` limits the code.
 
 > [spec:mw:req:bun-ink.streaming]
 > Streaming events MUST be `{type: "upsert", id, provisional, ansi}` or
@@ -48,12 +54,14 @@ loading React or Ink. Standalone executable embedding is separate work.
 > Strings passed in are copied before the call returns. Rendering MUST not
 > write to stdout or change the terminal cursor.
 
-> [spec:mw:req:bun-ink.fallbacks]
+> [spec:mw:req:bun-ink.fallbacks+1]
 > ANSI rendering MUST preserve ordinary Markdown text and styles. Images use
 > alt-text placeholders, math uses its source, diagrams remain fenced source,
-> and raw HTML is omitted. The Bun surface MUST treat literal control traffic
-> as inert input: escape, carriage-return and other terminal control characters
-> are removed, except newline and tab. A tab is expanded to spaces by layout.
+> and raw HTML is omitted unless `rawHtml` is `'literal'`, which shows it as
+> plain text. The Bun surface MUST treat literal control traffic as inert
+> input, including literal raw HTML and `highlightToAnsi` code: escape,
+> carriage-return and other terminal control characters are removed, except
+> newline and tab. A tab is expanded to spaces by layout.
 > This also applies inside `ansi` and `terminal` fences on the Bun surface;
 > the native ANSI adapter's transcript support remains a separate facility.
 
