@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::AnsiAdapter;
+use super::{AnsiAdapter, ColorDepth};
 use crate::ansi_style::Color;
 use crate::highlight::{
     HighlightError, SyntaxAccent, SyntaxHighlighter, byte_range, capture_accent, paint_order,
@@ -28,9 +28,15 @@ impl<R> AnsiAdapter<R> {
         std::mem::take(&mut self.highlighter.borrow_mut().diagnostics)
     }
 
+    // Colourless output is not highlighted at all, so it loads no grammar.
+    // [spec:mw:req:ansi.adapter.color-depth+2]
     pub(super) fn highlight_code(&self, language: &str, source: &str) -> String {
         let mut state = self.highlighter.borrow_mut();
-        let Some(provider) = state.provider.as_mut() else {
+        let Some(provider) = state
+            .provider
+            .as_mut()
+            .filter(|_| self.options.color != ColorDepth::Plain)
+        else {
             return source.to_owned();
         };
         let result = provider.highlight(language, source);
@@ -77,7 +83,8 @@ impl<R> AnsiAdapter<R> {
             let end = window[1].0;
             let accent = active
                 .last()
-                .and_then(|&rank| capture_accent(&spans[rank].capture));
+                .and_then(|&rank| capture_accent(&spans[rank].capture))
+                .and_then(|accent| self.sgr_color(accent_color(accent), false));
             if let Some(accent) = accent {
                 // A reset after the final newline creates a phantom code-block
                 // line. Keep newlines outside each span's color sequence.
@@ -88,7 +95,7 @@ impl<R> AnsiAdapter<R> {
                         .unwrap_or(line);
                     if !text.is_empty() {
                         out.push_str("\x1b[");
-                        out.push_str(&self.sgr_color(accent_color(accent), false));
+                        out.push_str(&accent);
                         out.push('m');
                         out.push_str(text);
                         out.push_str("\x1b[39m");
@@ -182,6 +189,7 @@ mod tests {
     #[test]
     fn highlighting_respects_every_color_depth() {
         for depth in [
+            ColorDepth::Plain,
             ColorDepth::Basic16,
             ColorDepth::Ansi256,
             ColorDepth::TrueColor,
@@ -195,6 +203,10 @@ mod tests {
             let output = adapter.highlight_code("test", "fn xxé");
             assert_eq!(strip_ansi_escapes::strip_str(&output), "fn xxé");
             match depth {
+                ColorDepth::Plain => {
+                    assert_eq!(output, "fn xxé");
+                    assert!(adapter.take_highlight_diagnostics().is_empty());
+                }
                 ColorDepth::Basic16 => assert!(!output.contains("38;")),
                 ColorDepth::Ansi256 => {
                     assert!(output.contains("38;5;"));

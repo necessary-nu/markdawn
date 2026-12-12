@@ -54,6 +54,25 @@ fn plain_and_offsets(input: &str) -> (String, Vec<(usize, usize)>) {
     (plain, offsets)
 }
 
+/// `input` without its SGR sequences; every other escape stays.
+// [spec:mw:req:ansi.adapter.color-depth+2]
+pub(super) fn strip_sgr(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut index = 0;
+    while let Some(offset) = input[index..].find('\x1b') {
+        let start = index + offset;
+        let end = escape_end(input.as_bytes(), start);
+        out.push_str(&input[index..start]);
+        let escape = &input[start..end];
+        if !(escape.starts_with("\x1b[") && escape.ends_with('m')) {
+            out.push_str(escape);
+        }
+        index = end;
+    }
+    out.push_str(&input[index..]);
+    out
+}
+
 // [spec:mw:req:ansi.adapter.wrapping+1]
 pub(super) fn visible_len(input: &str) -> usize {
     let (plain, _) = plain_and_offsets(input);

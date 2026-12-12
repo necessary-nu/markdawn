@@ -66,8 +66,8 @@ impl Options {
         if options.width == Some(0) || options.max_input_bytes == Some(0) {
             return Err(js_err("width and maxInputBytes must be positive integers"));
         }
-        if !matches!(options.color_depth, 16 | 256 | 24) {
-            return Err(js_err("colorDepth must be 16, 256 or 24"));
+        if !matches!(options.color_depth, 0 | 16 | 256 | 24) {
+            return Err(js_err("colorDepth must be 0, 16, 256 or 24"));
         }
         Ok(options)
     }
@@ -77,6 +77,7 @@ impl Options {
             width: self.width,
             hyperlinks: self.hyperlinks,
             color: match self.color_depth {
+                0 => md::ColorDepth::Plain,
                 16 => md::ColorDepth::Basic16,
                 24 => md::ColorDepth::TrueColor,
                 _ => md::ColorDepth::Ansi256,
@@ -237,7 +238,7 @@ impl Sink<md::Node> for Pipeline {
     }
 }
 
-// [spec:mw:def:bun-ink.ansi-api+1]
+// [spec:mw:def:bun-ink.ansi-api+2]
 #[wasm_bindgen(js_name = AnsiParser)]
 pub struct JsAnsiParser {
     parser: md::Parser<()>,
@@ -366,7 +367,7 @@ impl JsAnsiParser {
     }
 }
 
-// [spec:mw:def:bun-ink.ansi-api+1]
+// [spec:mw:def:bun-ink.ansi-api+2]
 #[wasm_bindgen(js_name = parseToAnsi)]
 pub fn parse_to_ansi(source: &str, options: JsValue) -> Result<String, JsValue> {
     let mut parser = JsAnsiParser::new(options)?;
@@ -375,7 +376,7 @@ pub fn parse_to_ansi(source: &str, options: JsValue) -> Result<String, JsValue> 
     Ok(parser.render_ansi())
 }
 
-// [spec:mw:def:bun-ink.ansi-api+1]
+// [spec:mw:def:bun-ink.ansi-api+2]
 // [spec:mw:req:bun-ink.fallbacks+1]
 #[wasm_bindgen(js_name = highlightToAnsi)]
 pub fn highlight_to_ansi(code: &str, language: &str, options: JsValue) -> Result<String, JsValue> {

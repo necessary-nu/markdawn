@@ -1132,7 +1132,7 @@ impl_evidence (
         {impl_name main, rule mw:req:bun-ink.lifecycle}
         {impl_name main, rule mw:req:bun-ink.streaming}
     ), rule_versions_seen (
-        {id mw:def:bun-ink.ansi-api, version 1}
+        {id mw:def:bun-ink.ansi-api, version 2}
         {id mw:req:bun-ink.fallbacks, version 1}
         {id mw:req:bun-ink.lifecycle, version 0}
         {id mw:req:bun-ink.streaming, version 0}
@@ -3847,8 +3847,8 @@ impl_evidence (
         {id mw:def:ansi.term.grid, version 0}
         {id mw:def:ansi.to-html.entry, version 0}
         {id mw:req:ansi.adapter.block-spacing, version 0}
-        {id mw:req:ansi.adapter.code-block, version 1}
-        {id mw:req:ansi.adapter.color-depth, version 1}
+        {id mw:req:ansi.adapter.code-block, version 2}
+        {id mw:req:ansi.adapter.color-depth, version 2}
         {id mw:req:ansi.adapter.links, version 0}
         {id mw:req:ansi.adapter.raw-html, version 0}
         {id mw:req:ansi.adapter.reset-discipline, version 1}

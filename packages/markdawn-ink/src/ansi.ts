@@ -5,10 +5,10 @@ import {
 } from '../wasm/markdawn_wasm_bindgen.js';
 export {availableLanguages, loadedLanguages, loadLanguage} from './grammars';
 
-// [spec:mw:def:bun-ink.ansi-api+1]
+// [spec:mw:def:bun-ink.ansi-api+2]
 export interface AnsiOptions {
   width?: number;
-  colorDepth?: 16 | 256 | 24;
+  colorDepth?: 0 | 16 | 256 | 24;
   hyperlinks?: boolean;
   highlight?: boolean;
   maxInputBytes?: number;
@@ -35,7 +35,7 @@ export function parseToAnsi(source: string, options?: AnsiOptions | null): strin
  * expanded and lines wrapped to `width`, with no code-block background.
  * An unknown or unselected language returns the code uncoloured.
  */
-// [spec:mw:def:bun-ink.ansi-api+1]
+// [spec:mw:def:bun-ink.ansi-api+2]
 export function highlightToAnsi(code: string, language: string, options?: AnsiOptions | null): string {
   if (typeof code !== 'string') throw new TypeError('code must be a string');
   if (typeof language !== 'string') throw new TypeError('language must be a string');

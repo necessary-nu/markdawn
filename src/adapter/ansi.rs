@@ -27,7 +27,7 @@ mod block;
 
 mod highlight;
 mod layout;
-use layout::{visible_len, write_wrapped};
+use layout::{strip_sgr, visible_len, write_wrapped};
 
 /// Errors surfaced by the ANSI adapter or its streaming sink.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,9 +54,13 @@ impl std::error::Error for AnsiError {}
 // the adapter's own palette-index backgrounds collapse to named entries
 // under `Basic16` and a `terminal` transcript's truecolour cells are
 // quantised before they are re-encoded.
-// [spec:mw:req:ansi.adapter.color-depth+1]
+// [spec:mw:req:ansi.adapter.color-depth+2]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ColorDepth {
+    /// No SGR at all, neither colours nor attributes such as bold, for
+    /// output that must carry no styling (`NO_COLOR`, chalk at level 0).
+    /// Layout and OSC 8 hyperlinks are unaffected.
+    Plain,
     Basic16,
     #[default]
     Ansi256,
@@ -201,19 +205,20 @@ const ITALIC: CellStyle = CellStyle {
 // Truecolour reaches 16 colours in one step rather than by way of the
 // 256 cube: routing through the intermediate would quantise twice and
 // land further from the requested hue.
-// [spec:mw:req:ansi.adapter.color-depth+1]
-fn downgrade(color: Color, depth: ColorDepth) -> Color {
+// [spec:mw:req:ansi.adapter.color-depth+2]
+fn downgrade(color: Color, depth: ColorDepth) -> Option<Color> {
     match depth {
-        ColorDepth::TrueColor => color,
-        ColorDepth::Ansi256 => match color {
+        ColorDepth::Plain => None,
+        ColorDepth::TrueColor => Some(color),
+        ColorDepth::Ansi256 => Some(match color {
             Color::Rgb(r, g, b) => Color::Palette(rgb_to_ansi256(r, g, b)),
             other => other,
-        },
-        ColorDepth::Basic16 => match color {
+        }),
+        ColorDepth::Basic16 => Some(match color {
             Color::Rgb(r, g, b) => Color::Named(rgb_to_named(r, g, b)),
             Color::Palette(n) => Color::Named(ansi256_to_named(n)),
             other => other,
-        },
+        }),
     }
 }
 
@@ -248,10 +253,11 @@ impl<R> AnsiAdapter<R> {
         );
     }
 
-    /// SGR parameter text for `color` at the configured depth.
-    // [spec:mw:req:ansi.adapter.color-depth+1]
-    fn sgr_color(&self, color: Color, bg: bool) -> String {
-        color_to_sgr(downgrade(color, self.options.color), bg)
+    /// SGR parameter text for `color` at the configured depth, if that
+    /// depth shows colour.
+    // [spec:mw:req:ansi.adapter.color-depth+2]
+    fn sgr_color(&self, color: Color, bg: bool) -> Option<String> {
+        downgrade(color, self.options.color).map(|color| color_to_sgr(color, bg))
     }
 
     /// One escape setting every attribute of `style`, or nothing for a
@@ -270,12 +276,8 @@ impl<R> AnsiAdapter<R> {
                 parts.push(code.into());
             }
         }
-        if let Some(color) = style.fg {
-            parts.push(self.sgr_color(color, false));
-        }
-        if let Some(color) = style.bg {
-            parts.push(self.sgr_color(color, true));
-        }
+        parts.extend(style.fg.and_then(|color| self.sgr_color(color, false)));
+        parts.extend(style.bg.and_then(|color| self.sgr_color(color, true)));
         if parts.is_empty() {
             String::new()
         } else {
@@ -292,12 +294,16 @@ impl<R> AnsiAdapter<R> {
     // whole group, so whatever the enclosing style had set in that group
     // is re-established after them.
     // [spec:mw:req:ansi.adapter.reset-discipline+1]
+    // [spec:mw:req:ansi.adapter.color-depth+2]
     fn styled<T>(
         &self,
         run: CellStyle,
         out: &mut String,
         content: impl FnOnce(&mut String) -> T,
     ) -> T {
+        if self.options.color == ColorDepth::Plain {
+            return content(out);
+        }
         let outer = self.style.get();
         let added = CellStyle {
             fg: run.fg.filter(|&color| outer.fg != Some(color)),

@@ -115,10 +115,14 @@ parser.finish();
 const result = parser.renderAnsi();
 ```
 
-Both APIs accept `width`, `colorDepth` (`16`, `256` or `24`, default `256`),
-`hyperlinks` (default false), `highlight` (default true), `maxInputBytes`
-(default 1 MiB) and `rawHtml` (`'omit'`, the default, or `'literal'` to show
-raw HTML such as `<Foo>` as text). Explicit `undefined` values use defaults. OSC 8 hyperlinks make
+Both APIs accept `width`, `colorDepth` (`0`, `16`, `256` or `24`, default
+`256`), `hyperlinks` (default false), `highlight` (default true),
+`maxInputBytes` (default 1 MiB) and `rawHtml` (`'omit'`, the default, or
+`'literal'` to show raw HTML such as `<Foo>` as text). Explicit `undefined`
+values use defaults. `colorDepth: 0` emits no SGR sequence at all, neither
+colour nor bold or italic, to match chalk at level 0 when `NO_COLOR` is set or
+output is not a terminal; layout, table drawing and OSC 8 hyperlinks are
+unchanged, and code is left unhighlighted, so no grammar is loaded. OSC 8 hyperlinks make
 labels clickable in supporting terminals; otherwise leave hyperlinks disabled
 to display `label (url)`. `maxInputBytes` is fixed for each parser/component source.
 

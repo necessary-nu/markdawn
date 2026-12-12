@@ -301,11 +301,21 @@ behind `terminal`.
 > `AnsiError::Sink` carries a stringified downstream error from
 > `AnsiSink`, the streaming wrapper symmetrical with `HtmlSink`.
 
-> [spec:mw:req:ansi.adapter.color-depth+1]
-> `ColorDepth` is `Basic16` / `Ansi256` / `TrueColor` and defaults to
-> `Ansi256`. Every colour the adapter emits MUST pass through the
-> quantiser for the configured depth before it is encoded as SGR, so no
-> emitted sequence names a colour the target cannot show.
+> [spec:mw:req:ansi.adapter.color-depth+2]
+> `ColorDepth` is `Plain` / `Basic16` / `Ansi256` / `TrueColor` and
+> defaults to `Ansi256`. Every colour the adapter emits MUST pass through
+> the quantiser for the configured depth before it is encoded as SGR, so
+> no emitted sequence names a colour the target cannot show.
+>
+> `Plain` is for output that must carry no styling, as with `NO_COLOR` or
+> chalk at level 0: the adapter MUST then emit no SGR sequence at all,
+> neither colour nor attribute, so its output equals the other depths'
+> with every SGR sequence removed. Text, wrapping, prefixes, table
+> drawing and OSC 8 hyperlinks are unchanged. Code is not highlighted, so
+> no grammar is consulted. A snapshotted `terminal` transcript is
+> re-emitted unstyled, and an `ansi` block, or a `terminal` block passed
+> through verbatim, loses its SGR sequences and appended reset while every
+> other byte stays.
 >
 > The quantisation is: at `TrueColor` every colour passes through
 > untouched. At `Ansi256` an `Rgb` becomes the nearest `Palette` entry
@@ -338,7 +348,7 @@ behind `terminal`.
 >
 > An `ansi` fenced block is exempt: `[spec:mw:req:ansi.adapter.code-block]`
 > requires it verbatim, so its bytes reach the terminal at whatever depth
-> the author wrote them.
+> the author wrote them, unless the depth is `Plain`.
 
 > [spec:mw:req:ansi.adapter.reset-discipline+1]
 > Every styled run the adapter opens MUST be closed explicitly, with the
@@ -360,7 +370,7 @@ behind `terminal`.
 > `ESC[0m`. `ansi` fences and `terminal` transcripts, which reproduce
 > foreign styling verbatim, keep their own `ESC[0m` handling.
 
-> [spec:mw:req:ansi.adapter.code-block+1]
+> [spec:mw:req:ansi.adapter.code-block+2]
 > A fenced block dispatches on the first whitespace-delimited word of
 > its info string, ignoring any further words. `ansi` means the literal
 > is already styled and MUST be emitted verbatim, with a single
@@ -369,7 +379,8 @@ behind `terminal`.
 > transcript: under the `terminal` feature it is run through the
 > emulator and re-emitted from the final visible screen, discarding the
 > cursor traffic entirely; without that feature it falls back to
-> verbatim passthrough. Any other info string (or none) is treated as
+> verbatim passthrough. At `ColorDepth::Plain` verbatim output keeps
+> every byte except its SGR sequences and appends no reset. Any other info string (or none) is treated as
 > source code: a dim language label line when a language is present,
 > then each line prefixed with `ESC[48;5;236m` and two spaces and
 > terminated with `ESC[49m` before its newline, so the background band

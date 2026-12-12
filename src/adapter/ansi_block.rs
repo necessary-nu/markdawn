@@ -4,7 +4,8 @@
 //! `ansi` module.
 
 use super::{
-    AnsiAdapter, AnsiError, AnsiWalker, BOLD, DIM, RawHtml, RenderAnsiCustom, visible_len,
+    AnsiAdapter, AnsiError, AnsiWalker, BOLD, ColorDepth, DIM, RawHtml, RenderAnsiCustom,
+    strip_sgr, visible_len,
 };
 use crate::ansi_style::{CellStyle, Color};
 use crate::node::{AlertKind, Node, TableAlignment};
@@ -280,13 +281,13 @@ impl<R> AnsiAdapter<R> {
 
     // Three-way dispatch on the first word of the info string. All three
     // forms guarantee a trailing newline plus a blank separator line.
-    // [spec:mw:req:ansi.adapter.code-block+1]
+    // [spec:mw:req:ansi.adapter.code-block+2]
     fn write_code_block(&self, info: Option<&str>, literal: &str, out: &mut String) {
         let lang = info
             .and_then(|s| s.split_whitespace().next())
             .filter(|s| !s.is_empty());
         if matches!(lang, Some("ansi")) {
-            write_styled_literal(literal, out);
+            self.write_styled_literal(literal, out);
         } else if matches!(lang, Some("terminal")) {
             self.write_terminal_transcript(literal, out);
         } else {
@@ -304,17 +305,20 @@ impl<R> AnsiAdapter<R> {
             // The transcript's own colours are the only truecolour the
             // adapter ever re-encodes, so this is where a depth downgrade
             // actually bites.
-            // [spec:mw:req:ansi.adapter.color-depth+1]
+            // [spec:mw:req:ansi.adapter.color-depth+2]
             for row in &mut grid.cells {
                 for cell in row.iter_mut() {
+                    if self.options.color == ColorDepth::Plain {
+                        cell.style = CellStyle::default();
+                    }
                     cell.style.fg = cell
                         .style
                         .fg
-                        .map(|c| super::downgrade(c, self.options.color));
+                        .and_then(|c| super::downgrade(c, self.options.color));
                     cell.style.bg = cell
                         .style
                         .bg
-                        .map(|c| super::downgrade(c, self.options.color));
+                        .and_then(|c| super::downgrade(c, self.options.color));
                 }
             }
             out.push_str(&crate::terminal::render_grid_ansi(&grid));
@@ -325,12 +329,36 @@ impl<R> AnsiAdapter<R> {
         }
         #[cfg(not(feature = "terminal"))]
         {
-            out.push_str(literal);
+            if self.options.color == ColorDepth::Plain {
+                out.push_str(&strip_sgr(literal));
+            } else {
+                out.push_str(literal);
+            }
             if !literal.ends_with('\n') {
                 out.push('\n');
             }
             out.push('\n');
         }
+    }
+
+    /// Content that is already styled — emit verbatim and guarantee a
+    /// reset plus the blank separator line follow. Colourless output keeps
+    /// the text and every other escape, without the SGR.
+    // [spec:mw:req:ansi.adapter.code-block+2]
+    // [spec:mw:req:ansi.adapter.color-depth+2]
+    fn write_styled_literal(&self, literal: &str, out: &mut String) {
+        if self.options.color == ColorDepth::Plain {
+            out.push_str(&strip_sgr(literal));
+        } else {
+            out.push_str(literal);
+            if !literal.ends_with("\x1b[0m") {
+                out.push_str("\x1b[0m");
+            }
+        }
+        if !literal.ends_with('\n') {
+            out.push('\n');
+        }
+        out.push('\n');
     }
 
     /// A plain fenced block: dim language tag, then every line on a banded
@@ -619,17 +647,4 @@ impl<R> AnsiAdapter<R> {
         }
         Ok(cells)
     }
-}
-
-/// Content that is already styled — emit verbatim and guarantee a reset
-/// plus the blank separator line follow.
-fn write_styled_literal(literal: &str, out: &mut String) {
-    out.push_str(literal);
-    if !literal.ends_with("\x1b[0m") {
-        out.push_str("\x1b[0m");
-    }
-    if !literal.ends_with('\n') {
-        out.push('\n');
-    }
-    out.push('\n');
 }

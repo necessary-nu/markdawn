@@ -345,7 +345,7 @@ fn link_emits_osc8_by_default() {
     assert!(out.contains("\x1b]8;;\x1b\\"));
 }
 
-// [spec:mw:req:ansi.adapter.code-block+1/test]
+// [spec:mw:req:ansi.adapter.code-block+2/test]
 #[test]
 fn ansi_code_block_passes_through_verbatim() {
     let block: Node<()> = Node::CodeBlock {
@@ -357,7 +357,7 @@ fn ansi_code_block_passes_through_verbatim() {
     assert!(out.contains("\x1b[31mred\x1b[0m"));
 }
 
-// [spec:mw:req:ansi.adapter.code-block+1/test]
+// [spec:mw:req:ansi.adapter.code-block+2/test]
 #[test]
 fn non_ansi_code_block_indents_with_bg() {
     let block: Node<()> = Node::CodeBlock {
@@ -439,24 +439,25 @@ fn wrap_respects_width_option() {
     assert!(first_line.chars().count() <= 14, "got `{first_line}`");
 }
 
-// [spec:mw:req:ansi.adapter.color-depth+1/test]
+// [spec:mw:req:ansi.adapter.color-depth+2/test]
 #[test]
 fn downgrade_maps_each_depth() {
     for (depth, expected) in [
-        (ColorDepth::TrueColor, Color::Rgb(255, 100, 50)),
-        (ColorDepth::Ansi256, Color::Palette(203)),
-        (ColorDepth::Basic16, Color::Named(9)),
+        (ColorDepth::TrueColor, Some(Color::Rgb(255, 100, 50))),
+        (ColorDepth::Ansi256, Some(Color::Palette(203))),
+        (ColorDepth::Basic16, Some(Color::Named(9))),
+        (ColorDepth::Plain, None),
     ] {
         assert_eq!(downgrade(Color::Rgb(255, 100, 50), depth), expected);
     }
     // A palette index survives 256 but not 16.
     assert_eq!(
         downgrade(Color::Palette(236), ColorDepth::Ansi256),
-        Color::Palette(236)
+        Some(Color::Palette(236))
     );
     assert_eq!(
         downgrade(Color::Palette(236), ColorDepth::Basic16),
-        Color::Named(0)
+        Some(Color::Named(0))
     );
     // Named entries are already 16-colour and never move.
     for depth in [
@@ -464,12 +465,83 @@ fn downgrade_maps_each_depth() {
         ColorDepth::Ansi256,
         ColorDepth::Basic16,
     ] {
-        assert_eq!(downgrade(Color::Named(6), depth), Color::Named(6));
-        assert_eq!(downgrade(Color::Named(15), depth), Color::Named(15));
+        assert_eq!(downgrade(Color::Named(6), depth), Some(Color::Named(6)));
+        assert_eq!(downgrade(Color::Named(15), depth), Some(Color::Named(15)));
     }
+    assert_eq!(downgrade(Color::Named(6), ColorDepth::Plain), None);
 }
 
-// [spec:mw:req:ansi.adapter.color-depth+1/test]
+/// Markdown reaching every styled construct the adapter draws, plus
+/// already-styled `ansi` and `terminal` blocks.
+const TRANSCRIBED: &str = "# Title\n\n*it* **bold ~~gone~~** ==mark== `code` \
+    [link](https://x.dev)[^1] and a line long enough to wrap\n\n\
+    > [!NOTE]\n> body\n\n- [x] item\n\n| a |\n|---|\n| **b** |\n\n\
+    Term\n: Def\n\n---\n\n```rust\nfn main() {}\n```\n\n\
+    ```ansi\n\x1b[31mred\x1b[0m \x1b[2K\x1b]8;;https://y.dev\x1b\\y\x1b]8;;\x1b\\\n```\n\n\
+    ```terminal\n\x1b[1;32mok\x1b[0m\n```\n\n[^1]: note\n";
+
+// [spec:mw:req:ansi.adapter.color-depth+2/test]
+#[test]
+fn plain_output_is_styled_output_without_sgr() -> Result<(), String> {
+    struct Renders {
+        plain: String,
+        styled: String,
+        stripped: String,
+    }
+
+    fn renders() -> Renders {
+        let at = |color| {
+            AnsiAdapter::new().with_options(AnsiOptions {
+                width: Some(24),
+                hyperlinks: true,
+                color,
+                ..AnsiOptions::default()
+            })
+        };
+        let plain = at(ColorDepth::Plain);
+        let styled = at(ColorDepth::TrueColor);
+        let styled = blocks(TRANSCRIBED, |node, out| styled.write_block(node, out));
+        Renders {
+            plain: blocks(TRANSCRIBED, |node, out| plain.write_block(node, out)),
+            stripped: layout::strip_sgr(&styled),
+            styled,
+        }
+    }
+
+    fn assert_renders(
+        Renders {
+            plain,
+            styled,
+            stripped,
+        }: Renders,
+    ) -> Result<(), String> {
+        expect(
+            !plain.replace("\x1b[2K", "").contains("\x1b["),
+            "only the transcript's erase survives as a control sequence",
+            &plain,
+        )?;
+        expect(
+            styled.contains("\x1b[1m"),
+            "the styled render has SGR",
+            &styled,
+        )?;
+        expect_eq(&plain, &stripped)?;
+        expect_eq(
+            &strip_ansi_escapes::strip_str(&plain),
+            &strip_ansi_escapes::strip_str(&styled),
+        )?;
+        expect(
+            plain.contains("\x1b]8;;https://x.dev\x1b\\")
+                && plain.contains("\x1b]8;;https://y.dev\x1b\\"),
+            "OSC 8 hyperlinks are kept",
+            &plain,
+        )
+    }
+
+    assert_renders(renders())
+}
+
+// [spec:mw:req:ansi.adapter.color-depth+2/test]
 #[test]
 fn basic16_reduces_the_code_block_band() {
     let block = code_block("rust", "fn main() {}\n");
@@ -483,7 +555,7 @@ fn basic16_reduces_the_code_block_band() {
     );
 }
 
-// [spec:mw:req:ansi.adapter.color-depth+1/test]
+// [spec:mw:req:ansi.adapter.color-depth+2/test]
 #[test]
 fn basic16_reduces_the_code_span_background() {
     let span: Node<()> = Node::CodeSpan {
@@ -494,7 +566,7 @@ fn basic16_reduces_the_code_span_background() {
     assert!(render_at(span, ColorDepth::Basic16).contains("\x1b[40m"));
 }
 
-// [spec:mw:req:ansi.adapter.color-depth+1/test]
+// [spec:mw:req:ansi.adapter.color-depth+2/test]
 #[test]
 fn named_runs_are_identical_at_every_depth() {
     let heading: Node<()> = Node::Heading {
@@ -516,7 +588,7 @@ fn named_runs_are_identical_at_every_depth() {
     }
 }
 
-// [spec:mw:req:ansi.adapter.color-depth+1/test]
+// [spec:mw:req:ansi.adapter.color-depth+2/test]
 #[cfg(feature = "terminal")]
 #[test]
 fn terminal_transcript_colors_follow_the_depth() {

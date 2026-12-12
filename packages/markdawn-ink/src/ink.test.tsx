@@ -240,6 +240,38 @@ test('dimColor and color apply across every styled run', async () => {
 });
 
 // [spec:mw:req:bun-ink.component+1/test]
+// [spec:mw:def:bun-ink.ansi-api+2/test]
+test('colorDepth 0 renders every source form without SGR', async () => {
+  const level = chalk.level;
+  chalk.level = 0;
+  try {
+    const source = '# Title\n\nSome **bold**, *it* and `code`.\n\n| a |\n|---|\n| **b** |\n\n```rust\nfn main() {}\n```\n';
+    const bare = (value: string | undefined) => expect(value).not.toMatch(/\x1b\[[\d;:]*m/);
+    const complete = render(<Markdown source={source} width={30} colorDepth={0} dimColor />);
+    bare(complete.lastFrame());
+    expect(frame(complete.lastFrame())).toBe(expected(source, {width: 30}));
+    let growing = '';
+    const ui = render(<Markdown source={growing} complete={false} width={30} colorDepth={0} />);
+    for (const part of source.match(/[\s\S]{1,9}/g)!) {
+      growing += part;
+      ui.rerender(<Markdown source={growing} complete={false} width={30} colorDepth={0} />);
+      bare(ui.lastFrame());
+    }
+    ui.rerender(<Markdown source={growing} width={30} colorDepth={0} />);
+    await until(() => expect(frame(ui.lastFrame())).toBe(expected(source, {width: 30})));
+    bare(ui.lastFrame());
+    const input = channel();
+    const streamed = render(<Markdown stream={input.stream} width={30} colorDepth={0} />);
+    await until(() => expect(input.starts).toBe(1));
+    input.push(source);
+    await until(() => expect(frame(streamed.lastFrame())).toBe(expected(source, {width: 30})));
+    input.finish();
+    bare(streamed.lastFrame());
+    bare(streamed.frames.join(''));
+  } finally { chalk.level = level; }
+});
+
+// [spec:mw:req:bun-ink.component+1/test]
 test('raw HTML option reaches the component', async () => {
   const ui = render(<Markdown source="Use the <Foo> component." rawHtml="literal" />);
   expect(frame(ui.lastFrame())).toBe('Use the <Foo> component.');

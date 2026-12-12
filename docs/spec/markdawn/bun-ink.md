@@ -20,14 +20,16 @@ loading React or Ink. Standalone executable embedding is separate work.
 
 ## ANSI API
 
-> [spec:mw:def:bun-ink.ansi-api+1]
+> [spec:mw:def:bun-ink.ansi-api+2]
 > `parseToAnsi(source, options?)` returns an ANSI string. `AnsiParser` accepts
 > options at construction and exposes `pushStr`, `finish`, `takeEvents`,
 > `renderAnsi`, `setOptions`, `setSource` and `free`. Options are `width`
 > (positive integer columns, omitted for unbounded output), `colorDepth`
-> (`16`, `256` or `24`, default `256`), `hyperlinks` (default false),
-> `highlight` (default true), `maxInputBytes` (positive integer, default
-> 1048576) and `rawHtml` (`'omit'` or `'literal'`, default `'omit'`). Null
+> (`0`, `16`, `256` or `24`, default `256`; `0` is `ColorDepth::Plain`,
+> output without any SGR sequence, as chalk emits at level 0),
+> `hyperlinks` (default false), `highlight` (default true),
+> `maxInputBytes` (positive integer, default 1048576) and `rawHtml`
+> (`'omit'` or `'literal'`, default `'omit'`). Null
 > options have the same meaning as omission. Invalid options raise a JS Error
 > without changing the parser's existing options.
 > `highlightToAnsi(code, language, options?)` renders code without Markdown:
