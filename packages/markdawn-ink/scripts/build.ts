@@ -58,7 +58,11 @@ export async function build(args = process.argv.slice(2)) {
   await run(command, env);
   const gluePath = resolve(wasm, 'markdawn_wasm_bindgen.js');
   const glue = await Bun.file(gluePath).text();
-  if (!glue.includes('const wasm = new WebAssembly.Instance(')) throw new Error('Unsupported wasm-bindgen Node glue');
+  // `wasm` must be the instance's exports: 0.2.108 binds it directly, 0.2.130 by way of `wasmInstance`.
+  if (!glue.includes('const wasm = new WebAssembly.Instance(')
+    && !/\nlet wasmInstance = new WebAssembly\.Instance\([^\n]*\n(let|const) wasm = wasmInstance\.exports;\n/.test(glue)) {
+    throw new Error('Unsupported wasm-bindgen Node glue');
+  }
   await Bun.write(gluePath, glue + '\nmodule.exports.__pluginHost = wasm;\n');
   const declarationPath = resolve(wasm, 'markdawn_wasm_bindgen.d.ts');
   await Bun.write(declarationPath, await Bun.file(declarationPath).text() + '\nexport const __pluginHost: WebAssembly.Exports;\n');

@@ -1,6 +1,6 @@
 schema_version 8
 
-last_sync_at 2026-12-11T23:49:54.636556Z
+last_sync_at 2026-12-12T11:14:56.267896Z
 
 rule_versions (
     {id adv:req:input.attribute-cap, version 0}
@@ -783,13 +783,13 @@ rule_versions (
     {id gfm:thm:inlines.code-spans.backslash-escapes-are-never-needed, version 0}
     {id gfm:thm:inlines.emphasis-and-strong-emphasis.double-asterisk-closing-cannot-fall-back-to-single-asterisk-rule, version 0}
     {id gfm:thm:leaf-blocks.html-blocks.types-1-through-5-may-contain-blank-lines, version 0}
-    {id mw:def:ansi.adapter.surface, version 0}
+    {id mw:def:ansi.adapter.surface, version 1}
     {id mw:def:ansi.style.cell-style, version 0}
     {id mw:def:ansi.style.color, version 0}
     {id mw:def:ansi.term.emulator, version 0}
     {id mw:def:ansi.term.grid, version 0}
     {id mw:def:ansi.to-html.entry, version 0}
-    {id mw:def:bun-ink.ansi-api, version 0}
+    {id mw:def:bun-ink.ansi-api, version 1}
     {id mw:def:core.error.stream-error, version 0}
     {id mw:def:core.error.taxonomy, version 0}
     {id mw:def:core.ext.inline-context, version 0}
@@ -840,10 +840,10 @@ rule_versions (
     {id mw:def:uikit.surface.block-sink, version 0}
     {id mw:def:uikit.surface.render-ctx, version 0}
     {id mw:def:uikit.surface.text-renderer, version 0}
-    {id mw:req:ansi.adapter.code-block, version 0}
+    {id mw:req:ansi.adapter.code-block, version 1}
     {id mw:req:ansi.adapter.color-depth, version 1}
     {id mw:req:ansi.adapter.links, version 0}
-    {id mw:req:ansi.adapter.reset-discipline, version 0}
+    {id mw:req:ansi.adapter.reset-discipline, version 1}
     {id mw:req:ansi.adapter.wrapping, version 1}
     {id mw:req:ansi.style.css-emission, version 0}
     {id mw:req:ansi.term.auto-size, version 0}
@@ -857,8 +857,8 @@ rule_versions (
     {id mw:req:ansi.to-html.text-and-controls, version 0}
     {id mw:req:bun-ink.acceptance, version 0}
     {id mw:req:bun-ink.cleanup, version 0}
-    {id mw:req:bun-ink.component, version 0}
-    {id mw:req:bun-ink.fallbacks, version 0}
+    {id mw:req:bun-ink.component, version 1}
+    {id mw:req:bun-ink.fallbacks, version 1}
     {id mw:req:bun-ink.grammar-loading, version 0}
     {id mw:req:bun-ink.grammar-modules, version 0}
     {id mw:req:bun-ink.highlighting, version 0}
