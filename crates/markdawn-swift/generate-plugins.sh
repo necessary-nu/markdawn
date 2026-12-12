@@ -27,12 +27,19 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$here/../.." && pwd)"
 nts_root="$(cd "$repo_root/../ntreesitter" && pwd)"
 nts_url="https://github.com/necessary-nu/ntreesitter"
+# The shims take ntreesitter at the root manifest's rev: as workspace members,
+# an unpinned source would add a second copy of every ntreesitter crate.
+nts_rev="$(sed -n 's/^ntreesitter-catalog = { git = "[^"]*", rev = "\([0-9a-f]*\)".*/\1/p' "$repo_root/Cargo.toml")"
 crates_dir="$repo_root/crates"
 catalog_toml="$nts_root/crates/ntreesitter-catalog/Cargo.toml"
 
 # Generation reads the catalog from a sibling checkout; the crates it emits
 # depend on the published repository, so *building* markdawn needs no checkout.
 # Only regenerating after an upstream language change does.
+if [[ -z "$nts_rev" ]]; then
+  echo "error: $repo_root/Cargo.toml pins no ntreesitter-catalog rev" >&2
+  exit 1
+fi
 if [[ ! -f "$catalog_toml" ]]; then
   echo "error: ntreesitter checkout not found at $nts_root" >&2
   echo "       (needed to regenerate only — building uses the git dependency)" >&2
@@ -100,8 +107,8 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-ntreesitter-abi = { git = "$nts_url" }
-nts-lang-$name = { git = "$nts_url" }
+ntreesitter-abi = { git = "$nts_url", rev = "$nts_rev" }
+nts-lang-$name = { git = "$nts_url", rev = "$nts_rev" }
 EOF
 
   cat > "$crate_dir/src/lib.rs" <<EOF

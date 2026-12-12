@@ -21,6 +21,11 @@ export async function buildGrammars(repository: string, output: string, language
     await Bun.write(resolve(directory, 'manifest.json'), JSON.stringify({abi: 1, grammars: []}) + '\n');
     return;
   }
+  // Grammar crates must take ntreesitter at the core's rev, or Cargo links a
+  // second ntreesitter-provider whose descriptor type the core rejects.
+  const rev = /^ntreesitter-catalog = \{ git = "[^"]*", rev = "([0-9a-f]{40})"/m
+    .exec(await Bun.file(resolve(repository, 'Cargo.toml')).text())?.[1];
+  if (!rev) throw new Error('Cargo.toml pins no ntreesitter-catalog rev');
   const project = resolve(repository, 'target/bun-grammar-project');
   await mkdir(resolve(project, 'src'), {recursive: true});
   const manifest = resolve(project, 'Cargo.toml');
@@ -37,7 +42,7 @@ crate-type = ["cdylib"]
 ${languages.map(language => `${feature(language)} = ["dep:nts-lang-${language}"]`).join('\n')}
 [dependencies]
 markdawn-wasm-provider = { path = ${JSON.stringify(resolve(repository, 'crates/markdawn-wasm-provider'))} }
-${languages.map(language => `nts-lang-${language} = { git = "https://github.com/necessary-nu/ntreesitter", optional = true }`).join('\n')}
+${languages.map(language => `nts-lang-${language} = { git = "https://github.com/necessary-nu/ntreesitter", rev = "${rev}", optional = true }`).join('\n')}
 [profile.release]
 lto = true
 codegen-units = 1
