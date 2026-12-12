@@ -20,6 +20,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+          components: clippy
       - name: Install build tools
         run: |
           sudo apt-get update
@@ -43,3 +44,15 @@ jobs:
         run: |
           cargo test -p markdawn --no-default-features --features ansi --lib adapter::ansi
           cargo test -p markdawn-wasm-provider
+      - name: Native renderer feature checks
+        if: matrix.languages == 'default'
+        env:
+          CARGO_BUILD_JOBS: 1
+        run: |
+          cargo clippy --locked -p markdawn --lib --no-default-features -- -D warnings
+          cargo clippy --locked -p markdawn --lib --no-default-features --features highlight -- -D warnings
+          cargo clippy --locked -p markdawn --lib --no-default-features --features ansi -- -D warnings
+          cargo clippy --locked -p markdawn --lib --no-default-features --features iced -- -D warnings
+          cargo clippy --locked -p markdawn --lib --no-default-features --features iced,highlight -- -D warnings
+          cargo clippy --locked -p markdawn --lib -- -D warnings
+          cargo test --locked -p markdawn --lib --no-default-features highlight::

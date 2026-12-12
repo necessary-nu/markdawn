@@ -2771,6 +2771,51 @@ children (
                         kind @status
                         text "Doing → Done (nplan complete)"
                     }
+
+                    {
+                        at 2026-12-12T00:34:04.541228Z
+                        author "brendan@necessary.nu"
+                        kind @errata
+                        text "The full grammar catalog verification enabled ANSI, so it did not catch dead-code warnings in native configurations without an accent-consuming renderer. The operator reproduced unused SyntaxAccent, capture_accent and exact_capture_accent. The follow-up bun-ink.highlight-feature-gates adds precise consumer gates and warning-denied checks for default, minimal, highlight, ANSI, iced and iced+highlight configurations."
+                        after_done true
+                    }
+                )
+            }
+
+            {
+                id bun-ink.highlight-feature-gates
+                title "Gate syntax accents on their renderer consumers"
+                kind @fix
+                deps (bun-ink.catalog-verification)
+                sealed true
+                log (
+                    {
+                        at 2026-12-12T00:31:22.094515Z
+                        author "brendan@necessary.nu"
+                        kind @decision
+                        text "The operator reported three dead-code warnings for SyntaxAccent and its capture lookup helpers in a vendored build. Fix the helpers' feature gates and verify minimal, default and renderer configurations with warnings denied. This is the requested correction to the shipped highlighting work; the unrelated document-edit-range task remains outside this scope."
+                    }
+
+                    {
+                        at 2026-12-12T00:31:22.196071Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-12T00:35:22.355136Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "Reproduced the exact three warnings using cargo check -p markdawn --no-default-features. SyntaxAccent and both capture helpers now compile for tests, ANSI, or highlight combined with iced/iOS, matching their consumers. Clippy --lib -D warnings passed for six configurations: no features, highlight, ANSI, iced, iced+highlight, and defaults (all languages). All eight highlight span tests also passed without default features. Added these checks to CI."
+                    }
+
+                    {
+                        at 2026-12-12T00:35:22.474056Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Doing → Done (nplan complete)"
+                    }
                 )
             }
         )

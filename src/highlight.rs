@@ -310,14 +310,9 @@ mod provider {
 pub use provider::{DynamicHighlighter, Highlighter};
 
 // The span algebra below is platform-neutral arithmetic over `SyntaxSpan`,
-// shared by every renderer that paints spans itself rather than delegating
-// to the provider's HTML formatter. Both such renderers are gated — UIKit on
-// `target_os = "ios"`, iced behind its feature — so under a build with
-// neither these are unreferenced, hence the `dead_code` waivers on the entry
-// points. Living here rather than inside an adapter is what makes the logic
-// testable on a non-Apple host, and what stops the two renderers deciding
-// capture resolution, paint precedence and bounds separately, which is
-// exactly how they drifted apart.
+// shared by ANSI, iced and UIKit rather than the provider's HTML formatter.
+// Keeping the helpers here lets non-Apple hosts test UIKit's span handling
+// and gives the renderers one definition of capture resolution and bounds.
 //
 // `utf16_offset` and `utf16_range` are the exception: UTF-16 is an
 // `NSAttributedString` concern and UIKit is still their only caller.
@@ -331,6 +326,11 @@ pub use provider::{DynamicHighlighter, Highlighter};
 /// UIKit, an RGB triple in iced). Renderers resolve to an accent here
 /// and map the accent onto their own colour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg(any(
+    test,
+    feature = "ansi",
+    all(feature = "highlight", any(feature = "iced", target_os = "ios"))
+))]
 pub(crate) enum SyntaxAccent {
     /// Keywords, imports, storage classes, control flow.
     Keyword,
@@ -357,6 +357,11 @@ pub(crate) enum SyntaxAccent {
 /// the name is unmapped at every level, or when it names a capture that
 /// is deliberately unaccented.
 // [spec:mw:req:highlighting.capture-accent]
+#[cfg(any(
+    test,
+    feature = "ansi",
+    all(feature = "highlight", any(feature = "iced", target_os = "ios"))
+))]
 pub(crate) fn capture_accent(capture: &str) -> Option<SyntaxAccent> {
     let mut name = capture;
     loop {
@@ -371,6 +376,11 @@ pub(crate) fn capture_accent(capture: &str) -> Option<SyntaxAccent> {
 /// The accent table, keyed on a whole capture name. Consulted by
 /// [`capture_accent`] once per dotted prefix.
 // [spec:mw:req:highlighting.capture-accent]
+#[cfg(any(
+    test,
+    feature = "ansi",
+    all(feature = "highlight", any(feature = "iced", target_os = "ios"))
+))]
 fn exact_capture_accent(capture: &str) -> Option<SyntaxAccent> {
     let accent = match capture {
         "keyword" | "include" | "storageclass" | "conditional" | "repeat" => SyntaxAccent::Keyword,
