@@ -5,12 +5,12 @@ edition = "2024"
 publish = false
 
 [dependencies]
-ntreesitter-abi = { git = "https://github.com/necessary-nu/ntreesitter" }
-ntreesitter-provider = { git = "https://github.com/necessary-nu/ntreesitter" }
+ntreesitter-abi = { git = "https://github.com/necessary-nu/ntreesitter", rev = "4cb2eaffb2569b3f881fa95659cf2852c164520c" }
+ntreesitter-provider = { git = "https://github.com/necessary-nu/ntreesitter", rev = "4cb2eaffb2569b3f881fa95659cf2852c164520c" }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 serde_json = "1"
 
 [dev-dependencies]
-nts-lang-json = { git = "https://github.com/necessary-nu/ntreesitter" }
-ntreesitter-plugin = { git = "https://github.com/necessary-nu/ntreesitter" }
+nts-lang-json = { git = "https://github.com/necessary-nu/ntreesitter", rev = "4cb2eaffb2569b3f881fa95659cf2852c164520c" }
+ntreesitter-plugin = { git = "https://github.com/necessary-nu/ntreesitter", rev = "4cb2eaffb2569b3f881fa95659cf2852c164520c" }

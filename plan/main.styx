@@ -2835,4 +2835,25 @@ children (
             }
         )
     }
+
+    {
+        id git-revs
+        title "Pin every necessary-nu git dependency to a rev"
+        kind @build
+        log (
+            {
+                at 2026-12-12T09:53:30.025191Z
+                author "brendan@necessary.nu"
+                kind @decision
+                text "Scope (2026-12-12, at the user's request, \"fix markdawn\"). markdawn named sanitizer-rs, mathml-rs, npikchr and ntreesitter (ntreesitter, -highlight, -catalog, -plugin, -abi, -provider and the nts-lang crates) as git dependencies with no rev, so only Cargo.lock decided their commit. A consumer that pins the same repositories at a rev, as ndesign's gpui export and kahvi do, gets a second source for each. Cargo then links ntreesitter twice and fails on `links = \"tree-sitter\"`. kahvi works around it with a [patch] block. Every such dependency now carries the rev Cargo.lock already resolves:\n- ntreesitter 4cb2eaff;\n- mathml-rs 8044b028;\n- npikchr f58c7d98;\n- sanitizer-rs 7a0fda80.\nNo resolved commit changes. Cargo.lock's sources gain ?rev= and nothing else. The rewrite was done by text, because re-resolving in a clean checkout drops the generated, git-ignored markdawn-swift-lang-* members. A clean `cargo metadata` resolves to the same graph without those members. Next: ndesign can pin the same revs in its gpui export, and kahvi can drop its [patch] block."
+            }
+
+            {
+                at 2026-12-12T09:53:30.271466Z
+                author "brendan@necessary.nu"
+                kind @status
+                text "Todo → Doing (nplan start)"
+            }
+        )
+    }
 )
