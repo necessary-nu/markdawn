@@ -16,7 +16,9 @@ use core::{
     fmt,
 };
 
-use crate::ansi_style::{Color, ansi256_to_named, color_to_sgr, rgb_to_ansi256, rgb_to_named};
+use crate::ansi_style::{
+    CellStyle, Color, ansi256_to_named, color_to_sgr, rgb_to_ansi256, rgb_to_named,
+};
 use crate::node::{Emission, Node, StreamItem};
 use crate::sink::Sink;
 
@@ -61,6 +63,18 @@ pub enum ColorDepth {
     TrueColor,
 }
 
+/// What the adapter does with raw HTML, which a terminal cannot render.
+// [spec:mw:def:ansi.adapter.surface+1]
+// [spec:mw:req:ansi.adapter.raw-html]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RawHtml {
+    #[default]
+    Omit,
+    /// Show the HTML source as plain text, so prose such as `<Foo>`
+    /// stays visible.
+    Literal,
+}
+
 /// Render configuration.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AnsiOptions {
@@ -72,6 +86,18 @@ pub struct AnsiOptions {
     pub hyperlinks: bool,
     /// Terminal's colour depth. Defaults to 256-colour.
     pub color: ColorDepth,
+    /// Raw HTML handling. Defaults to omitting it.
+    pub raw_html: RawHtml,
+}
+
+impl AnsiOptions {
+    /// The adapter's own defaults, which enable hyperlinks.
+    const ADAPTER: Self = Self {
+        width: None,
+        hyperlinks: true,
+        color: ColorDepth::Ansi256,
+        raw_html: RawHtml::Omit,
+    };
 }
 
 /// Renderer plug-in for `Node::Custom<Ext>` payloads — the ANSI
@@ -118,11 +144,13 @@ impl<'a, Ext> AnsiWalker<'a, Ext> {
     }
 }
 
-// [spec:mw:def:ansi.adapter.surface]
+// [spec:mw:def:ansi.adapter.surface+1]
 pub struct AnsiAdapter<R = ()> {
     custom: R,
     options: AnsiOptions,
     indent: Cell<usize>,
+    /// Attributes the enclosing runs have set at the current write position.
+    style: Cell<CellStyle>,
     highlighter: RefCell<highlight::HighlightState>,
 }
 
@@ -134,31 +162,40 @@ impl Default for AnsiAdapter<()> {
 
 impl AnsiAdapter<()> {
     pub fn new() -> Self {
-        Self {
-            custom: (),
-            indent: Cell::new(0),
-            highlighter: RefCell::default(),
-            options: AnsiOptions {
-                width: None,
-                hyperlinks: true,
-                color: ColorDepth::Ansi256,
-            },
-        }
+        Self::with_custom_renderer(())
     }
 
     pub fn with_custom_renderer<Custom>(custom: Custom) -> AnsiAdapter<Custom> {
         AnsiAdapter {
             custom,
             indent: Cell::new(0),
+            style: Cell::default(),
             highlighter: RefCell::default(),
-            options: AnsiOptions {
-                width: None,
-                hyperlinks: true,
-                color: ColorDepth::Ansi256,
-            },
+            options: AnsiOptions::ADAPTER,
         }
     }
 }
+
+const BOLD: CellStyle = CellStyle {
+    fg: None,
+    bg: None,
+    bold: true,
+    dim: false,
+    italic: false,
+    underline: false,
+    strike: false,
+    inverse: false,
+};
+const DIM: CellStyle = CellStyle {
+    bold: false,
+    dim: true,
+    ..BOLD
+};
+const ITALIC: CellStyle = CellStyle {
+    bold: false,
+    italic: true,
+    ..BOLD
+};
 
 /// Quantise `color` down to what `depth` can actually show.
 // Truecolour reaches 16 colours in one step rather than by way of the
@@ -217,6 +254,108 @@ impl<R> AnsiAdapter<R> {
         color_to_sgr(downgrade(color, self.options.color), bg)
     }
 
+    /// One escape setting every attribute of `style`, or nothing for a
+    /// plain style.
+    fn sgr_open(&self, style: CellStyle) -> String {
+        let mut parts: Vec<String> = Vec::new();
+        for (on, code) in [
+            (style.bold, "1"),
+            (style.dim, "2"),
+            (style.italic, "3"),
+            (style.underline, "4"),
+            (style.inverse, "7"),
+            (style.strike, "9"),
+        ] {
+            if on {
+                parts.push(code.into());
+            }
+        }
+        if let Some(color) = style.fg {
+            parts.push(self.sgr_color(color, false));
+        }
+        if let Some(color) = style.bg {
+            parts.push(self.sgr_color(color, true));
+        }
+        if parts.is_empty() {
+            String::new()
+        } else {
+            format!("\x1b[{}m", parts.join(";"))
+        }
+    }
+
+    /// Write `content` inside a run that adds `run` to the enclosing style.
+    // A run opens only what the enclosing style lacks, and closes each of
+    // those attributes with its own disable code, one escape per code: a
+    // caller's styling library re-opens its style by replacing exactly
+    // those sequences (chalk, behind Ink's `<Text>`, does), and `ESC[0m`
+    // or a combined `ESC[22;39m` would defeat it. 22, 39 and 49 clear a
+    // whole group, so whatever the enclosing style had set in that group
+    // is re-established after them.
+    // [spec:mw:req:ansi.adapter.reset-discipline+1]
+    fn styled<T>(
+        &self,
+        run: CellStyle,
+        out: &mut String,
+        content: impl FnOnce(&mut String) -> T,
+    ) -> T {
+        let outer = self.style.get();
+        let added = CellStyle {
+            fg: run.fg.filter(|&color| outer.fg != Some(color)),
+            bg: run.bg.filter(|&color| outer.bg != Some(color)),
+            bold: run.bold && !outer.bold,
+            dim: run.dim && !outer.dim,
+            italic: run.italic && !outer.italic,
+            underline: run.underline && !outer.underline,
+            strike: run.strike && !outer.strike,
+            inverse: run.inverse && !outer.inverse,
+        };
+        out.push_str(&self.sgr_open(added));
+        self.style.set(CellStyle {
+            fg: run.fg.or(outer.fg),
+            bg: run.bg.or(outer.bg),
+            bold: outer.bold || run.bold,
+            dim: outer.dim || run.dim,
+            italic: outer.italic || run.italic,
+            underline: outer.underline || run.underline,
+            strike: outer.strike || run.strike,
+            inverse: outer.inverse || run.inverse,
+        });
+        let result = content(out);
+        self.style.set(outer);
+        let mut restore = CellStyle::default();
+        if added.bold || added.dim {
+            out.push_str("\x1b[22m");
+            restore.bold = outer.bold;
+            restore.dim = outer.dim;
+        }
+        for (on, code) in [
+            (added.italic, "\x1b[23m"),
+            (added.underline, "\x1b[24m"),
+            (added.inverse, "\x1b[27m"),
+            (added.strike, "\x1b[29m"),
+        ] {
+            if on {
+                out.push_str(code);
+            }
+        }
+        if added.fg.is_some() {
+            out.push_str("\x1b[39m");
+            restore.fg = outer.fg;
+        }
+        if added.bg.is_some() {
+            out.push_str("\x1b[49m");
+            restore.bg = outer.bg;
+        }
+        out.push_str(&self.sgr_open(restore));
+        result
+    }
+
+    fn run(&self, style: CellStyle, text: &str) -> String {
+        let mut out = String::new();
+        self.styled(style, &mut out, |out| out.push_str(text));
+        out
+    }
+
     pub fn render<Ext>(&self, item: StreamItem<Node<Ext>>) -> Result<StreamItem<String>, AnsiError>
     where
         R: RenderAnsiCustom<Ext>,
@@ -251,6 +390,18 @@ impl<R> AnsiAdapter<R> {
         Ok(out)
     }
 
+    /// `source` alone as code in `language`: syntax colours from the
+    /// configured highlighter, then the same tab expansion and wrapping
+    /// as a fenced block's text, without its label, band or indent. An
+    /// unknown language or a missing highlighter leaves the text plain;
+    /// highlighting failures are kept as diagnostics.
+    // [spec:mw:req:bun-ink.highlighting]
+    pub fn render_code(&self, language: &str, source: &str) -> String {
+        let mut out = String::new();
+        self.write_text(&self.highlight_code(language, source), &mut out);
+        out
+    }
+
     fn write_inlines<Ext>(&self, nodes: &[Node<Ext>], out: &mut String) -> Result<(), AnsiError>
     where
         R: RenderAnsiCustom<Ext>,
@@ -261,13 +412,7 @@ impl<R> AnsiAdapter<R> {
         Ok(())
     }
 
-    // Emphasis / strong / strikethrough close with their *specific*
-    // disable codes (23 / 22 / 29) so an enclosing style survives the
-    // inner run; `ESC[0m` there would strip it. Runs that set a
-    // background or combine attributes close with `ESC[0m` and so
-    // cannot be relied on to preserve an enclosing style. Note 22
-    // clears dim as well as bold.
-    // [spec:mw:req:ansi.adapter.reset-discipline]
+    // [spec:mw:req:ansi.adapter.reset-discipline+1]
     fn write_inline<Ext>(&self, node: &Node<Ext>, out: &mut String) -> Result<(), AnsiError>
     where
         R: RenderAnsiCustom<Ext>,
@@ -275,19 +420,17 @@ impl<R> AnsiAdapter<R> {
         match node {
             Node::Text { text, .. } => out.push_str(text),
             Node::Emphasis { children, .. } => {
-                out.push_str("\x1b[3m");
-                self.write_inlines(children, out)?;
-                out.push_str("\x1b[23m");
+                self.styled(ITALIC, out, |out| self.write_inlines(children, out))?
             }
             Node::Strong { children, .. } => {
-                out.push_str("\x1b[1m");
-                self.write_inlines(children, out)?;
-                out.push_str("\x1b[22m");
+                self.styled(BOLD, out, |out| self.write_inlines(children, out))?
             }
             Node::Strikethrough { children, .. } => {
-                out.push_str("\x1b[9m");
-                self.write_inlines(children, out)?;
-                out.push_str("\x1b[29m");
+                let strike = CellStyle {
+                    strike: true,
+                    ..CellStyle::default()
+                };
+                self.styled(strike, out, |out| self.write_inlines(children, out))?
             }
             Node::Subscript { children, .. } => {
                 out.push('_');
@@ -302,13 +445,12 @@ impl<R> AnsiAdapter<R> {
                 out.push('}');
             }
             Node::Highlight { children, .. } => {
-                out.push_str("\x1b[");
-                out.push_str(&self.sgr_color(Color::Named(3), true));
-                out.push(';');
-                out.push_str(&self.sgr_color(Color::Named(0), false));
-                out.push('m');
-                self.write_inlines(children, out)?;
-                out.push_str("\x1b[0m");
+                let marked = CellStyle {
+                    fg: Some(Color::Named(0)),
+                    bg: Some(Color::Named(3)),
+                    ..CellStyle::default()
+                };
+                self.styled(marked, out, |out| self.write_inlines(children, out))?
             }
             // ST-terminated, not BEL-terminated. `destination` is
             // written verbatim in both forms — neither escaped nor
@@ -338,11 +480,11 @@ impl<R> AnsiAdapter<R> {
                 out.push(']');
             }
             Node::CodeSpan { code, .. } => {
-                out.push_str("\x1b[");
-                out.push_str(&self.sgr_color(Color::Palette(237), true));
-                out.push('m');
-                out.push_str(code);
-                out.push_str("\x1b[0m");
+                let span = CellStyle {
+                    bg: Some(Color::Palette(237)),
+                    ..CellStyle::default()
+                };
+                out.push_str(&self.run(span, code));
             }
             Node::MathInline { math, .. } => {
                 out.push('$');
@@ -352,12 +494,13 @@ impl<R> AnsiAdapter<R> {
             Node::SoftBreak { .. } => out.push(' '),
             Node::HardBreak { .. } => out.push('\n'),
             Node::FootnoteRef { number, .. } => {
-                out.push_str("\x1b[2m[");
-                out.push_str(&number.to_string());
-                out.push_str("]\x1b[0m");
+                out.push_str(&self.run(DIM, &format!("[{number}]")));
             }
-            Node::Html { .. } => {
-                // Drop.
+            // [spec:mw:req:ansi.adapter.raw-html]
+            Node::Html { html, .. } => {
+                if self.options.raw_html == RawHtml::Literal {
+                    out.push_str(html);
+                }
             }
             Node::Custom {
                 payload, children, ..
@@ -387,7 +530,7 @@ impl<R> AnsiAdapter<R> {
 }
 
 /// Streaming sink wrapper (symmetrical with `HtmlSink` / `TypstSink`).
-// [spec:mw:def:ansi.adapter.surface]
+// [spec:mw:def:ansi.adapter.surface+1]
 pub struct AnsiSink<S, R = ()> {
     inner: S,
     adapter: AnsiAdapter<R>,
@@ -406,16 +549,7 @@ impl<S, R> AnsiSink<S, R> {
     pub fn with_custom_renderer(inner: S, custom: R) -> Self {
         Self {
             inner,
-            adapter: AnsiAdapter {
-                custom,
-                indent: Cell::new(0),
-                highlighter: RefCell::default(),
-                options: AnsiOptions {
-                    width: None,
-                    hyperlinks: true,
-                    color: ColorDepth::Ansi256,
-                },
-            },
+            adapter: AnsiAdapter::<()>::with_custom_renderer(custom),
         }
     }
 
@@ -443,277 +577,4 @@ where
 // --- helpers ----------------------------------------------------------
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::node::{AlertKind, Node, SourceSpan};
-
-    fn render<Ext>(node: Node<Ext>) -> String
-    where
-        (): RenderAnsiCustom<Ext>,
-    {
-        AnsiAdapter::new().render_node(&node).unwrap()
-    }
-
-    fn render_at(node: Node<()>, color: ColorDepth) -> String {
-        AnsiAdapter::new()
-            .with_options(AnsiOptions {
-                width: None,
-                hyperlinks: true,
-                color,
-            })
-            .render_node(&node)
-            .unwrap()
-    }
-
-    fn code_block(info: &str, literal: &str) -> Node<()> {
-        Node::CodeBlock {
-            info: Some(info.into()),
-            literal: literal.into(),
-            source: SourceSpan::default(),
-        }
-    }
-
-    fn txt(s: &str) -> Node<()> {
-        Node::Text {
-            text: s.into(),
-            source: SourceSpan::default(),
-        }
-    }
-
-    #[test]
-    fn heading_gets_bold_color() {
-        let node: Node<()> = Node::Heading {
-            level: 1,
-            children: vec![txt("Hello")],
-            source: SourceSpan::default(),
-        };
-        let out = render(node);
-        assert!(out.contains("\x1b[1;36m"));
-        assert!(out.contains("Hello"));
-        assert!(out.contains("━"));
-    }
-
-    // [spec:mw:req:ansi.adapter.reset-discipline/test]
-    #[test]
-    fn emphasis_and_strong_wrap_content() {
-        let para: Node<()> = Node::Paragraph {
-            children: vec![
-                Node::Emphasis {
-                    children: vec![txt("italic")],
-                    source: SourceSpan::default(),
-                },
-                txt(" "),
-                Node::Strong {
-                    children: vec![txt("bold")],
-                    source: SourceSpan::default(),
-                },
-            ],
-            source: SourceSpan::default(),
-        };
-        let out = render(para);
-        assert!(out.contains("\x1b[3mitalic\x1b[23m"));
-        assert!(out.contains("\x1b[1mbold\x1b[22m"));
-    }
-
-    // [spec:mw:req:ansi.adapter.links/test]
-    #[test]
-    fn link_emits_osc8_by_default() {
-        let link: Node<()> = Node::Link {
-            destination: "https://silo.dev".into(),
-            title: None,
-            children: vec![txt("site")],
-            source: SourceSpan::default(),
-        };
-        let out = render(link);
-        assert!(out.contains("\x1b]8;;https://silo.dev\x1b\\"));
-        assert!(out.contains("site"));
-        assert!(out.contains("\x1b]8;;\x1b\\"));
-    }
-
-    // [spec:mw:req:ansi.adapter.code-block/test]
-    #[test]
-    fn ansi_code_block_passes_through_verbatim() {
-        let block: Node<()> = Node::CodeBlock {
-            info: Some("ansi".into()),
-            literal: "\x1b[31mred\x1b[0m\n".into(),
-            source: SourceSpan::default(),
-        };
-        let out = render(block);
-        assert!(out.contains("\x1b[31mred\x1b[0m"));
-    }
-
-    // [spec:mw:req:ansi.adapter.code-block/test]
-    #[test]
-    fn non_ansi_code_block_indents_with_bg() {
-        let block: Node<()> = Node::CodeBlock {
-            info: Some("rust".into()),
-            literal: "fn main() {}\n".into(),
-            source: SourceSpan::default(),
-        };
-        let out = render(block);
-        assert!(out.contains("\x1b[2mrust\x1b[0m"));
-        assert!(out.contains("\x1b[48;5;236m"));
-        assert!(out.contains("fn main"));
-    }
-
-    #[test]
-    fn alert_title_and_bar() {
-        let alert: Node<()> = Node::Alert {
-            kind: AlertKind::Warning,
-            title: Some("Watch out".into()),
-            children: vec![Node::Paragraph {
-                children: vec![txt("careful")],
-                source: SourceSpan::default(),
-            }],
-            source: SourceSpan::default(),
-        };
-        let out = render(alert);
-        assert!(out.contains("\x1b[1;31mWatch out\x1b[0m"));
-        assert!(out.contains("│"));
-        assert!(out.contains("careful"));
-    }
-
-    #[test]
-    fn ordered_list_uses_numeric_prefix_with_start() {
-        let list: Node<()> = Node::List {
-            ordered: true,
-            start: Some(3),
-            tight: Some(true),
-            children: vec![
-                Node::Item {
-                    children: vec![Node::Paragraph {
-                        children: vec![txt("three")],
-                        source: SourceSpan::default(),
-                    }],
-                    source: SourceSpan::default(),
-                },
-                Node::Item {
-                    children: vec![Node::Paragraph {
-                        children: vec![txt("four")],
-                        source: SourceSpan::default(),
-                    }],
-                    source: SourceSpan::default(),
-                },
-            ],
-            source: SourceSpan::default(),
-        };
-        let out = render(list);
-        assert!(out.contains("3. three"));
-        assert!(out.contains("4. four"));
-    }
-
-    // [spec:mw:req:ansi.adapter.wrapping+1/test]
-    // [spec:mw:def:ansi.adapter.surface/test]
-    #[test]
-    fn wrap_respects_width_option() {
-        let para: Node<()> = Node::Paragraph {
-            children: vec![txt("one two three four five six seven eight nine ten")],
-            source: SourceSpan::default(),
-        };
-        let out = AnsiAdapter::new()
-            .with_options(AnsiOptions {
-                width: Some(14),
-                hyperlinks: true,
-                color: ColorDepth::Ansi256,
-            })
-            .render_node(&para)
-            .unwrap();
-        // Should not be a single long line.
-        let first_line = out.lines().next().unwrap();
-        assert!(first_line.chars().count() <= 14, "got `{first_line}`");
-    }
-
-    // [spec:mw:req:ansi.adapter.color-depth+1/test]
-    #[test]
-    fn downgrade_maps_each_depth() {
-        for (depth, expected) in [
-            (ColorDepth::TrueColor, Color::Rgb(255, 100, 50)),
-            (ColorDepth::Ansi256, Color::Palette(203)),
-            (ColorDepth::Basic16, Color::Named(9)),
-        ] {
-            assert_eq!(downgrade(Color::Rgb(255, 100, 50), depth), expected);
-        }
-        // A palette index survives 256 but not 16.
-        assert_eq!(
-            downgrade(Color::Palette(236), ColorDepth::Ansi256),
-            Color::Palette(236)
-        );
-        assert_eq!(
-            downgrade(Color::Palette(236), ColorDepth::Basic16),
-            Color::Named(0)
-        );
-        // Named entries are already 16-colour and never move.
-        for depth in [
-            ColorDepth::TrueColor,
-            ColorDepth::Ansi256,
-            ColorDepth::Basic16,
-        ] {
-            assert_eq!(downgrade(Color::Named(6), depth), Color::Named(6));
-            assert_eq!(downgrade(Color::Named(15), depth), Color::Named(15));
-        }
-    }
-
-    // [spec:mw:req:ansi.adapter.color-depth+1/test]
-    #[test]
-    fn basic16_reduces_the_code_block_band() {
-        let block = code_block("rust", "fn main() {}\n");
-        for depth in [ColorDepth::TrueColor, ColorDepth::Ansi256] {
-            assert!(render_at(block.clone(), depth).contains("\x1b[48;5;236m"));
-        }
-        let reduced = render_at(block, ColorDepth::Basic16);
-        assert!(
-            reduced.contains("\x1b[40m") && !reduced.contains("48;5;"),
-            "expected a named background at Basic16; got {reduced:?}"
-        );
-    }
-
-    // [spec:mw:req:ansi.adapter.color-depth+1/test]
-    #[test]
-    fn basic16_reduces_the_code_span_background() {
-        let span: Node<()> = Node::CodeSpan {
-            code: "x".into(),
-            source: SourceSpan::default(),
-        };
-        assert!(render_at(span.clone(), ColorDepth::Ansi256).contains("\x1b[48;5;237m"));
-        assert!(render_at(span, ColorDepth::Basic16).contains("\x1b[40m"));
-    }
-
-    // [spec:mw:req:ansi.adapter.color-depth+1/test]
-    #[test]
-    fn named_runs_are_identical_at_every_depth() {
-        let heading: Node<()> = Node::Heading {
-            level: 1,
-            children: vec![txt("Hello")],
-            source: SourceSpan::default(),
-        };
-        let alert: Node<()> = Node::Alert {
-            kind: AlertKind::Caution,
-            title: None,
-            children: vec![],
-            source: SourceSpan::default(),
-        };
-        for node in [heading, alert] {
-            let truecolor = render_at(node.clone(), ColorDepth::TrueColor);
-            for depth in [ColorDepth::Ansi256, ColorDepth::Basic16] {
-                assert_eq!(render_at(node.clone(), depth), truecolor);
-            }
-        }
-    }
-
-    // [spec:mw:req:ansi.adapter.color-depth+1/test]
-    #[cfg(feature = "terminal")]
-    #[test]
-    fn terminal_transcript_colors_follow_the_depth() {
-        let block = code_block("terminal", "\x1b[38;2;255;100;50mhot\x1b[0m");
-        let truecolor = render_at(block.clone(), ColorDepth::TrueColor);
-        assert!(truecolor.contains("\x1b[38;2;255;100;50m"), "{truecolor:?}");
-
-        let palette = render_at(block.clone(), ColorDepth::Ansi256);
-        assert!(palette.contains("\x1b[38;5;203m"), "{palette:?}");
-        assert!(!palette.contains("38;2;"));
-
-        let basic = render_at(block, ColorDepth::Basic16);
-        assert!(basic.contains("\x1b[91m"), "{basic:?}");
-        assert!(!basic.contains("38;5;") && !basic.contains("38;2;"));
-    }
-}
+mod tests;

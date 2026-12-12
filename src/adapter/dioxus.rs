@@ -1,4 +1,4 @@
-//! Dioxus 0.7 adapter — turn parsed markdown into a `dioxus::Element` for
+//! Dioxus adapter — turn parsed markdown into a `dioxus::Element` for
 //! SSG / SSR composition.
 //!
 //! ```ignore

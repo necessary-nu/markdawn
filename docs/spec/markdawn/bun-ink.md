@@ -17,15 +17,21 @@ loading React or Ink. Standalone executable embedding is separate work.
 
 ## ANSI API
 
-> [spec:mw:def:bun-ink.ansi-api]
+> [spec:mw:def:bun-ink.ansi-api+1]
 > `parseToAnsi(source, options?)` returns an ANSI string. `AnsiParser` accepts
 > options at construction and exposes `pushStr`, `finish`, `takeEvents`,
 > `renderAnsi`, `setOptions`, `setSource` and `free`. Options are `width`
 > (positive integer columns, omitted for unbounded output), `colorDepth`
 > (`16`, `256` or `24`, default `256`), `hyperlinks` (default false),
-> `highlight` (default true), and `maxInputBytes` (positive integer, default
-> 1048576). Null options have the same meaning as omission. Invalid options
-> raise a JS Error without changing the parser's existing options.
+> `highlight` (default true), `maxInputBytes` (positive integer, default
+> 1048576) and `rawHtml` (`'omit'` or `'literal'`, default `'omit'`). Null
+> options have the same meaning as omission. Invalid options raise a JS Error
+> without changing the parser's existing options.
+> `highlightToAnsi(code, language, options?)` renders code without Markdown:
+> syntax colours for a packaged language, tabs expanded and lines wrapped to
+> `width`, with no code-block label or background. It takes the same options;
+> an unknown or unselected language, or `highlight: false`, returns the code
+> uncoloured, and `maxInputBytes` limits the code.
 
 > [spec:mw:req:bun-ink.streaming]
 > Streaming events MUST be `{type: "upsert", id, provisional, ansi}` or
@@ -48,12 +54,14 @@ loading React or Ink. Standalone executable embedding is separate work.
 > Strings passed in are copied before the call returns. Rendering MUST not
 > write to stdout or change the terminal cursor.
 
-> [spec:mw:req:bun-ink.fallbacks]
+> [spec:mw:req:bun-ink.fallbacks+1]
 > ANSI rendering MUST preserve ordinary Markdown text and styles. Images use
 > alt-text placeholders, math uses its source, diagrams remain fenced source,
-> and raw HTML is omitted. The Bun surface MUST treat literal control traffic
-> as inert input: escape, carriage-return and other terminal control characters
-> are removed, except newline and tab. A tab is expanded to spaces by layout.
+> and raw HTML is omitted unless `rawHtml` is `'literal'`, which shows it as
+> plain text. The Bun surface MUST treat literal control traffic as inert
+> input, including literal raw HTML and `highlightToAnsi` code: escape,
+> carriage-return and other terminal control characters are removed, except
+> newline and tab. A tab is expanded to spaces by layout.
 > This also applies inside `ansi` and `terminal` fences on the Bun surface;
 > the native ANSI adapter's transcript support remains a separate facility.
 
@@ -114,14 +122,23 @@ loading React or Ink. Standalone executable embedding is separate work.
 
 ## Ink component
 
-> [spec:mw:req:bun-ink.component]
-> `Markdown` MUST accept either a complete `source` string or an
-> `AsyncIterable<string>` as `stream`, plus render options and an optional
-> `onError` callback. These source forms are mutually exclusive. Stream chunks
-> MUST update provisional blocks using the ANSI event protocol and completion
-> MUST finalize the parser. The rendered text MUST agree with the standalone
-> ANSI API. The component MUST batch changes through React state rather than
-> write directly to stdout.
+> [spec:mw:req:bun-ink.component+1]
+> `Markdown` MUST accept either a `source` string or an
+> `AsyncIterable<string>` as `stream`, plus render options, `color` and
+> `dimColor` styling for its text, and an optional `onError` callback. These
+> source forms are mutually exclusive. A `source` MUST be rendered during the
+> render that receives it, so the first commit already carries its text: Ink
+> writes a `<Static>` child once, at that commit. `complete` (default true)
+> says whether `source` is the whole document. While it is false, text
+> appended to the previous `source` MUST be parsed incrementally rather than
+> from the start, the output is provisional, and becoming true finalizes the
+> parser. A parser kept between renders MUST be created outside render, so a
+> render React repeats or discards never owns one. Stream chunks MUST update
+> provisional blocks using the ANSI event protocol and completion MUST
+> finalize the parser. The rendered text MUST agree with the standalone ANSI
+> API. `color` and `dimColor` apply as on Ink's `<Text>` and MUST persist
+> across every styled run. The component MUST batch changes through React
+> rather than write directly to stdout.
 
 > [spec:mw:req:bun-ink.resize]
 > Without an explicit width the component MUST follow Ink's stdout columns,

@@ -1,6 +1,9 @@
 import React, {Component, StrictMode, type ReactNode} from 'react';
 import {afterEach, expect, mock, spyOn, test} from 'bun:test';
-import {Text} from 'ink';
+// Ink's own instance: Ink styles <Text> through it, and leaves text
+// unstyled at the level it detects for a test's non-TTY stdout.
+import chalk from 'chalk';
+import {Static, Text} from 'ink';
 import {cleanup, render} from 'ink-testing-library';
 import {Markdown} from './index';
 import {AnsiParser, parseToAnsi, type AnsiOptions} from './ansi';
@@ -16,6 +19,36 @@ async function until(check: () => void) {
     await Bun.sleep(5);
   }
   throw error;
+}
+// The attributes in force for each visible character of `value`.
+function styledChars(value: string) {
+  const chars: {char: string; bold: boolean; dim: boolean; fg?: string; bg?: string}[] = [];
+  let state = {bold: false, dim: false, fg: undefined as string | undefined, bg: undefined as string | undefined};
+  for (const token of value.split(/(\x1b\[[\d;]*m|\x1b\]8;[^\x1b]*\x1b\\)/)) {
+    const sgr = /^\x1b\[([\d;]*)m$/.exec(token);
+    if (sgr) {
+      const codes = (sgr[1] || '0').split(';').map(Number);
+      for (let i = 0; i < codes.length; i++) {
+        const code = codes[i]!;
+        if (code === 0) state = {bold: false, dim: false, fg: undefined, bg: undefined};
+        else if (code === 1) state.bold = true;
+        else if (code === 2) state.dim = true;
+        else if (code === 22) state.bold = state.dim = false;
+        else if (code === 39) state.fg = undefined;
+        else if (code === 49) state.bg = undefined;
+        else if (code === 38 || code === 48) {
+          const length = codes[i + 1] === 5 ? 2 : 4;
+          const color = codes.slice(i, i + 1 + length).join(';');
+          if (code === 38) state.fg = color; else state.bg = color;
+          i += length;
+        } else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) state.fg = String(code);
+        else if ((code >= 40 && code <= 47) || (code >= 100 && code <= 107)) state.bg = String(code);
+      }
+    } else if (!token.startsWith('\x1b')) {
+      for (const char of token) chars.push({char, ...state});
+    }
+  }
+  return chars;
 }
 function channel() {
   let resolve: ((value: IteratorResult<string>) => void) | undefined;
@@ -34,7 +67,7 @@ function channel() {
   return {stream, push(value: string) {resolve!({done: false, value});}, finish() {resolve!({done: true, value: undefined});}, fail() {reject!(new Error('stream failed'));}, get starts() {return starts;}, get returns() {return returns;}};
 }
 
-// [spec:mw:req:bun-ink.component/test]
+// [spec:mw:req:bun-ink.component+1/test]
 // [spec:mw:req:bun-ink.resize/test]
 test('complete documents and narrow Unicode match the ANSI renderer', async () => {
   const source = '# Title\n\n> - **wide 漢字** and 👩‍💻\n\n```rust\nfn main() {}\n```\n';
@@ -44,7 +77,7 @@ test('complete documents and narrow Unicode match the ANSI renderer', async () =
   await until(() => expect(frame(ui.lastFrame())).toBe('漢\n👩‍💻'));
 });
 
-// [spec:mw:req:bun-ink.component/test]
+// [spec:mw:req:bun-ink.component+1/test]
 // [spec:mw:req:bun-ink.resize/test]
 test('stream updates, completion and resize retain a single iterator', async () => {
   const input = channel();
@@ -90,8 +123,11 @@ test('replacement closes pending iterators and ignores late errors', async () =>
     await Bun.sleep(20);
     expect(errors).toEqual([]);
     expect(frame(ui.lastFrame())).toBe('replacement');
+    ui.rerender(<Markdown source="growing" complete={false} />);
+    await until(() => expect(frame(ui.lastFrame())).toBe('growing'));
+    const retained = released.mock.calls.length;
     ui.unmount();
-    await until(() => expect(released).toHaveBeenCalledTimes(2));
+    await until(() => expect(released).toHaveBeenCalledTimes(retained + 1));
   } finally { released.mockRestore(); }
 });
 
@@ -116,23 +152,102 @@ test('errors reach callbacks or a React error boundary', async () => {
   await until(() => expect(throwing.starts).toBe(1));
   throwing.fail();
   await until(() => expect(frame(caught.lastFrame())).toBe('caught: stream failed'));
+  const oversize = render(<Boundary><Markdown source="oversize" maxInputBytes={2} /></Boundary>);
+  await until(() => expect(frame(oversize.lastFrame())).toBe('caught: maxInputBytes exceeded'));
 });
 
 // [spec:mw:req:bun-ink.cleanup/test]
 test('strict effect remount disposes each parser', async () => {
-  const created = spyOn(AnsiParser.prototype, 'setSource');
+  const fed = spyOn(AnsiParser.prototype, 'pushStr');
   const released = spyOn(AnsiParser.prototype, 'free');
   try {
-    const ui = render(<StrictMode><Markdown source="strict mode" /></StrictMode>);
+    const ui = render(<StrictMode><Markdown source="strict" complete={false} /></StrictMode>);
+    await until(() => expect(frame(ui.lastFrame())).toBe('strict'));
+    ui.rerender(<StrictMode><Markdown source="strict mode" complete={false} /></StrictMode>);
     await until(() => expect(frame(ui.lastFrame())).toBe('strict mode'));
+    ui.rerender(<StrictMode><Markdown source="strict mode" /></StrictMode>);
     ui.unmount();
-    await until(() => expect(released.mock.calls.length).toBeGreaterThanOrEqual(1));
-    expect(new Set(released.mock.contexts)).toEqual(new Set(created.mock.contexts));
+    await until(() => expect(new Set(released.mock.contexts)).toEqual(new Set(fed.mock.contexts)));
     expect(released.mock.contexts.length).toBe(new Set(released.mock.contexts).size);
+    // No parser receives input after it was released.
+    const calls = [
+      ...fed.mock.contexts.map((parser, i) => ({order: fed.mock.invocationCallOrder[i]!, parser, free: false})),
+      ...released.mock.contexts.map((parser, i) => ({order: released.mock.invocationCallOrder[i]!, parser, free: true})),
+    ].sort((a, b) => a.order - b.order);
+    const freed = new Set<unknown>();
+    for (const call of calls) {
+      if (call.free) freed.add(call.parser);
+      else expect(freed.has(call.parser)).toBe(false);
+    }
   } finally { released.mockRestore(); }
 });
 
-// [spec:mw:req:bun-ink.component/test]
+// [spec:mw:req:bun-ink.component+1/test]
+test('a source renders on the first commit, so Static writes it', async () => {
+  const items = ['# Title\n\nSome **bold** text.', '- a\n- b'];
+  const ui = render(<Static items={items}>{(item, index) => <Markdown key={index} source={item} width={40} />}</Static>);
+  await until(() => expect(frame(ui.lastFrame())).toBe(frame(items.map(item => parseToAnsi(item, {width: 40})).join('\n'))));
+  expect(frame(ui.frames[0])).toBe(frame(ui.lastFrame()));
+});
+
+// [spec:mw:req:bun-ink.component+1/test]
+test('growing source text is parsed incrementally until complete', async () => {
+  const parts = ['# Head', 'ing\n\nSome **bo', 'ld** text\n\n- a\n', '- b\n\n```rust\nfn main() {}\n```\n'];
+  const prefixes = parts.map((_, index) => parts.slice(0, index + 1).join(''));
+  const unfinished = prefixes.map(prefix => {
+    using parser = new AnsiParser({width: 40});
+    parser.pushStr(prefix);
+    return frame(parser.renderAnsi());
+  });
+  const pushed = spyOn(AnsiParser.prototype, 'pushStr');
+  const finished = spyOn(AnsiParser.prototype, 'finish');
+  const replaced = spyOn(AnsiParser.prototype, 'setSource');
+  let source = '';
+  const ui = render(<Markdown source={source} complete={false} width={40} />);
+  for (const [index, part] of parts.entries()) {
+    source += part;
+    ui.rerender(<Markdown source={source} complete={false} width={40} />);
+    await until(() => expect(frame(ui.lastFrame())).toBe(unfinished[index]!));
+  }
+  expect(pushed.mock.calls.slice(-3).map(call => call[0])).toEqual(parts.slice(1));
+  ui.rerender(<Markdown source={source} width={40} />);
+  await until(() => expect(frame(ui.lastFrame())).toBe(expected(source, {width: 40})));
+  expect(ui.lastFrame()).toBe(render(<Markdown source={source} width={40} />).lastFrame());
+  expect(finished).toHaveBeenCalledTimes(1);
+  expect(replaced).not.toHaveBeenCalled();
+  ui.rerender(<Markdown source={source} complete={false} width={20} />);
+  await until(() => expect(frame(ui.lastFrame())).toBe(frame(parseToAnsi(source, {width: 20}))));
+  ui.rerender(<Markdown source="edited" complete={false} width={20} />);
+  await until(() => expect(frame(ui.lastFrame())).toBe('edited'));
+});
+
+// [spec:mw:req:bun-ink.component+1/test]
+// [spec:mw:req:ansi.adapter.reset-discipline+1/test]
+test('dimColor and color apply across every styled run', async () => {
+  const level = chalk.level;
+  chalk.level = 3;
+  try {
+    const source = '# Title\n\nSome **bold**, *italic*, `code` and [link](https://example.com).\n\n> quote\n\n```rust\nfn main() {}\n```';
+    const dimmed = render(<Markdown source={source} width={60} dimColor />);
+    const dimChars = styledChars(dimmed.lastFrame()!).filter(({char}) => char.trim());
+    expect(dimChars.length).toBeGreaterThan(40);
+    expect(dimChars.filter(({dim}) => !dim)).toEqual([]);
+    const colored = render(<Markdown source="Some **bold** and `code` text." width={60} color="green" />);
+    const coloredChars = styledChars(colored.lastFrame()!).filter(({char}) => char.trim());
+    expect(coloredChars.filter(({fg}) => fg !== '32')).toEqual([]);
+    expect(coloredChars.find(({char}) => char === 'c')?.bg).toBeDefined();
+  } finally { chalk.level = level; }
+});
+
+// [spec:mw:req:bun-ink.component+1/test]
+test('raw HTML option reaches the component', async () => {
+  const ui = render(<Markdown source="Use the <Foo> component." rawHtml="literal" />);
+  expect(frame(ui.lastFrame())).toBe('Use the <Foo> component.');
+  ui.rerender(<Markdown source="Use the <Foo> component." />);
+  await until(() => expect(frame(ui.lastFrame())).toBe('Use the  component.'));
+});
+
+// [spec:mw:req:bun-ink.component+1/test]
 test('terminal hyperlinks survive Ink rendering', async () => {
   const ui = render(<Markdown source="[link](https://example.com)" hyperlinks />);
   await until(() => expect(frame(ui.lastFrame())).toBe('link'));

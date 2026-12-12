@@ -1025,6 +1025,8 @@ children (
                         [spec:mw:req:ansi.adapter.color-depth]
                         [spec:mw:sem:ansi.annotated.labels]
                         [spec:mw:sem:ansi.term.ansi-encoding]
+                        [spec:mw:req:ansi.adapter.raw-html]
+                        [spec:mw:req:ansi.adapter.block-spacing]
                     )
                 }
                 deps (core)
@@ -2850,6 +2852,21 @@ children (
 
             {
                 at 2026-12-12T09:53:30.271466Z
+                author "brendan@necessary.nu"
+                kind @status
+                text "Todo → Doing (nplan start)"
+            }
+        )
+    }
+
+    {
+        id dioxus-fork
+        title "Build the Dioxus adapter on the necessary-nu/dioxus optimisations fork"
+        kind @build
+        deps (rendering.dioxus)
+        log (
+            {
+                at 2026-12-12T02:26:47.925057Z
                 author "brendan@necessary.nu"
                 kind @status
                 text "Todo → Doing (nplan start)"
