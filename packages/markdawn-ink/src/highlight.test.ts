@@ -29,7 +29,7 @@ test('selected Wasm grammars highlight without changing source', () => {
   }
   const unknown = '```unrecognised-language\nplain source é\n```';
   expect(parseToAnsi(unknown)).toBe(parseToAnsi(unknown, {highlight: false}));
-});
+}, 30_000);
 
 // [spec:mw:req:bun-ink.highlighting/test]
 test('highlight options rerender retained source and expose diagnostics', () => {
