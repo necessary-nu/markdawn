@@ -5,6 +5,14 @@ use wasm_bindgen::prelude::*;
 
 use super::{js_err, to_js};
 
+#[derive(Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum RawHtml {
+    #[default]
+    Omit,
+    Literal,
+}
+
 #[derive(Clone, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 struct Options {
@@ -13,6 +21,7 @@ struct Options {
     hyperlinks: bool,
     highlight: bool,
     max_input_bytes: Option<usize>,
+    raw_html: RawHtml,
 }
 
 impl Default for Options {
@@ -23,6 +32,7 @@ impl Default for Options {
             hyperlinks: false,
             highlight: true,
             max_input_bytes: None,
+            raw_html: RawHtml::Omit,
         }
     }
 }
@@ -37,7 +47,12 @@ impl Options {
                 let key = key.as_string().unwrap_or_default();
                 if !matches!(
                     key.as_str(),
-                    "width" | "colorDepth" | "hyperlinks" | "highlight" | "maxInputBytes"
+                    "width"
+                        | "colorDepth"
+                        | "hyperlinks"
+                        | "highlight"
+                        | "maxInputBytes"
+                        | "rawHtml"
                 ) {
                     return Err(js_err(format!("unknown option: {key}")));
                 }
@@ -65,6 +80,10 @@ impl Options {
                 16 => md::ColorDepth::Basic16,
                 24 => md::ColorDepth::TrueColor,
                 _ => md::ColorDepth::Ansi256,
+            },
+            raw_html: match self.raw_html {
+                RawHtml::Omit => md::RawHtml::Omit,
+                RawHtml::Literal => md::RawHtml::Literal,
             },
         });
         #[cfg(feature = "dynamic-grammars")]
@@ -143,14 +162,15 @@ impl Pipeline {
     }
 }
 
+fn clean(text: &mut String) {
+    text.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
+}
+
 // Parsed entities can introduce control characters even when the input contains none.
-// [spec:mw:req:bun-ink.fallbacks]
+// [spec:mw:req:bun-ink.fallbacks+1]
 fn inert_node(node: &mut md::Node) {
-    fn clean(text: &mut String) {
-        text.retain(|c| !c.is_control() || matches!(c, '\n' | '\t'));
-    }
     node.walk_mut(&mut |node| match node {
-        md::Node::Text { text, .. } => clean(text),
+        md::Node::Text { text, .. } | md::Node::Html { html: text, .. } => clean(text),
         md::Node::CodeSpan { code, .. } => clean(code),
         md::Node::CodeBlock { info, literal, .. } => {
             clean(literal);
@@ -217,7 +237,7 @@ impl Sink<md::Node> for Pipeline {
     }
 }
 
-// [spec:mw:def:bun-ink.ansi-api]
+// [spec:mw:def:bun-ink.ansi-api+1]
 #[wasm_bindgen(js_name = AnsiParser)]
 pub struct JsAnsiParser {
     parser: md::Parser<()>,
@@ -263,10 +283,8 @@ impl JsAnsiParser {
             .checked_add(source.len())
             .filter(|&bytes| bytes <= self.max_input_bytes)
             .ok_or_else(|| js_err("maxInputBytes exceeded"))?;
-        let source: String = source
-            .chars()
-            .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
-            .collect();
+        let mut source = source.to_owned();
+        clean(&mut source);
         self.parser
             .push_str(&source, &mut self.pipeline)
             .map_err(js_err)?;
@@ -348,11 +366,24 @@ impl JsAnsiParser {
     }
 }
 
-// [spec:mw:def:bun-ink.ansi-api]
+// [spec:mw:def:bun-ink.ansi-api+1]
 #[wasm_bindgen(js_name = parseToAnsi)]
 pub fn parse_to_ansi(source: &str, options: JsValue) -> Result<String, JsValue> {
     let mut parser = JsAnsiParser::new(options)?;
     parser.push_str(source)?;
     parser.finish()?;
     Ok(parser.render_ansi())
+}
+
+// [spec:mw:def:bun-ink.ansi-api+1]
+// [spec:mw:req:bun-ink.fallbacks+1]
+#[wasm_bindgen(js_name = highlightToAnsi)]
+pub fn highlight_to_ansi(code: &str, language: &str, options: JsValue) -> Result<String, JsValue> {
+    let options = Options::parse(options)?;
+    if code.len() > options.max_input_bytes.unwrap_or(1024 * 1024) {
+        return Err(js_err("maxInputBytes exceeded"));
+    }
+    let mut code = code.to_owned();
+    clean(&mut code);
+    Ok(options.adapter().render_code(language, &code))
 }

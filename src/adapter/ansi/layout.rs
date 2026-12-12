@@ -153,13 +153,48 @@ impl Styles {
         }
     }
 
+    /// Disable every open attribute, one escape per disable code, so a
+    // caller re-opening its own style on those codes keeps it; an
+    // attribute with no disable code falls back to a full reset.
+    // [spec:mw:req:ansi.adapter.reset-discipline+1]
+    fn close(&self, out: &mut String) {
+        let mut codes: Vec<&str> = Vec::new();
+        for &key in self.sgr.keys() {
+            let code = match key {
+                1 | 2 => "22",
+                3 | 20 => "23",
+                4 => "24",
+                5 | 6 => "25",
+                7 => "27",
+                8 => "28",
+                9 => "29",
+                10 => "10",
+                30 => "39",
+                40 => "49",
+                51 | 52 => "54",
+                53 => "55",
+                58 => "59",
+                _ => {
+                    out.push_str("\x1b[0m");
+                    return;
+                }
+            };
+            if !codes.contains(&code) {
+                codes.push(code);
+            }
+        }
+        for code in codes {
+            out.push_str("\x1b[");
+            out.push_str(code);
+            out.push('m');
+        }
+    }
+
     fn newline(&self, out: &mut String) {
         if !self.link.is_empty() {
             out.push_str("\x1b]8;;\x1b\\");
         }
-        if !self.sgr.is_empty() {
-            out.push_str("\x1b[0m");
-        }
+        self.close(out);
         out.push('\n');
         if !self.sgr.is_empty() {
             out.push_str("\x1b[");
@@ -177,7 +212,10 @@ impl Styles {
     }
 }
 
+// Styling the input leaves open at its end is closed there, so content
+// that carries its own escapes cannot style the blocks after it.
 // [spec:mw:req:ansi.adapter.wrapping+1]
+// [spec:mw:req:ansi.adapter.reset-discipline+1]
 pub(super) fn write_wrapped(input: &str, initial_col: usize, width: usize, out: &mut String) {
     let limit = if width == 0 { usize::MAX } else { width };
     let (plain, offsets) = plain_and_offsets(input);
@@ -238,7 +276,10 @@ pub(super) fn write_wrapped(input: &str, initial_col: usize, width: usize, out: 
         styles.observe(raw);
         column += columns;
     }
-    out.push_str(&input[raw_start..]);
+    let tail = &input[raw_start..];
+    out.push_str(tail);
+    styles.observe(tail);
+    styles.close(out);
 }
 
 #[cfg(test)]
@@ -290,7 +331,7 @@ mod tests {
                 assert!(compact.contains("Description:longwordsincell"));
             }
         }
-        assert!(render("> **bold text continues**", 10).contains("│\x1b[0m \x1b[1m"));
+        assert!(render("> **bold text continues**", 10).contains("│\x1b[22m \x1b[1m"));
         let table = strip_ansi_escapes::strip_str(render(
             "| A | B |\n| :---: | ---: |\n| long | x |\n",
             80,

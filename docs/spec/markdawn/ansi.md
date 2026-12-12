@@ -282,12 +282,15 @@ behind `terminal`.
 
 ## Emitting — node tree to ANSI
 
-> [spec:mw:def:ansi.adapter.surface]
+> [spec:mw:def:ansi.adapter.surface+1]
 > `AnsiAdapter<R>` renders a `Node<Ext>` tree to styled terminal text.
 > It is stateless across renders — all configuration lives on the `Copy`
-> `AnsiOptions` (`width`, `hyperlinks`, `color`) installed by
+> `AnsiOptions` (`width`, `hyperlinks`, `color`, `raw_html`) installed by
 > `with_options` — so one adapter may be reused for any number of
-> `render`, `render_node` and `render_many` calls. `render` maps a
+> `render`, `render_node`, `render_many` and `render_code` calls.
+> `render_code(language, source)` renders code alone: the highlighter's
+> colours, with the tab expansion and wrapping of a fenced block's text
+> but no label, band or indent. `render` maps a
 > `StreamItem<Node<Ext>>` to a `StreamItem<String>`, passing `Delete`
 > through untouched and preserving the emission's `id` and `provisional`
 > flag. `Node::Custom` payloads are delegated to the `R: RenderAnsiCustom<Ext>`
@@ -337,20 +340,27 @@ behind `terminal`.
 > requires it verbatim, so its bytes reach the terminal at whatever depth
 > the author wrote them.
 
-> [spec:mw:req:ansi.adapter.reset-discipline]
-> Every styled run the adapter opens MUST be closed explicitly, and the
-> closing code is chosen by whether the run may be nested. Inline
-> emphasis, strong and strikethrough close with their *specific* disable
-> codes — `ESC[23m`, `ESC[22m`, `ESC[29m` — so that an enclosing style
-> survives the inner run; using `ESC[0m` there would strip the outer
-> attribute. Runs that set a background or combine attributes — code
-> spans, highlights, footnote refs, headings, the dim quote and alert
-> bars, thematic breaks, definition terms — close with `ESC[0m`, which
-> is why they MUST NOT be relied on to preserve an enclosing style. Note
-> that `ESC[22m` clears dim as well as bold, so a strong run nested
-> inside a dim run ends the dimming too.
+> [spec:mw:req:ansi.adapter.reset-discipline+1]
+> Every styled run the adapter opens MUST be closed explicitly, with the
+> specific disable code of each attribute it set — `ESC[22m` for bold or
+> dim, `ESC[23m` italic, `ESC[24m` underline, `ESC[27m` inverse, `ESC[29m`
+> strikethrough, `ESC[39m` foreground, `ESC[49m` background — and never
+> with `ESC[0m`. Each disable code MUST be its own escape sequence rather
+> than a combined `ESC[22;39m`, because a caller's styling library
+> re-opens an enclosing style by replacing exactly those sequences, as
+> chalk does behind Ink's `<Text>`. A run opens only what the enclosing
+> runs have not already set, and after a code that clears a whole group
+> (22 clears bold and dim; 39 and 49 clear any colour) it MUST re-establish
+> what the enclosing runs had set in that group, so nested runs — a code
+> span inside a highlight, strong text inside a dim run — leave their
+> surroundings styled as before. Wrapped lines close each open attribute
+> the same way before the line break and re-open it after; styling that
+> foreign escapes in content leave open is closed the same way at the end
+> of the block. An attribute with no disable code may fall back to
+> `ESC[0m`. `ansi` fences and `terminal` transcripts, which reproduce
+> foreign styling verbatim, keep their own `ESC[0m` handling.
 
-> [spec:mw:req:ansi.adapter.code-block]
+> [spec:mw:req:ansi.adapter.code-block+1]
 > A fenced block dispatches on the first whitespace-delimited word of
 > its info string, ignoring any further words. `ansi` means the literal
 > is already styled and MUST be emitted verbatim, with a single
@@ -362,9 +372,28 @@ behind `terminal`.
 > verbatim passthrough. Any other info string (or none) is treated as
 > source code: a dim language label line when a language is present,
 > then each line prefixed with `ESC[48;5;236m` and two spaces and
-> terminated with `ESC[0m` before its newline, so the background band
+> terminated with `ESC[49m` before its newline, so the background band
 > stops at the text rather than running to the terminal edge. All three
 > forms guarantee a trailing newline and then a blank separator line.
+
+> [spec:mw:req:ansi.adapter.raw-html]
+> Raw HTML, block or inline, MUST be omitted under `RawHtml::Omit`, the
+> default. Under `RawHtml::Literal` it MUST be shown as its source text,
+> unstyled and unescaped: inline HTML in place among its surrounding
+> inlines, and an HTML block as a block of its own lines, wrapped like a
+> paragraph's text, so prose such as `<Foo>` stays visible.
+
+> [spec:mw:req:ansi.adapter.block-spacing]
+> Every block MUST end with exactly one blank line. Containers (lists,
+> list items, block quotes, alerts, definition descriptions, footnote
+> definitions) drop the trailing blank lines of their content before
+> adding their own, so nesting never stacks blank lines. A block quote's
+> or alert's bar MUST mark blank lines inside it and MUST NOT continue
+> past its last line of content. Items of a tight list MUST sit on
+> consecutive lines, their paragraphs taking no blank line after them, as
+> their HTML loses its `<p>`; a loose list separates items with a blank
+> line. A list whose tightness is unknown is tight. A task item shows
+> `[ ]` or `[x]` after its marker.
 
 > [spec:mw:req:ansi.adapter.links]
 > With `hyperlinks` enabled a link MUST be emitted as

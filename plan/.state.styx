@@ -1,6 +1,6 @@
 schema_version 8
 
-last_sync_at 2026-12-12T11:14:56.267896Z
+last_sync_at 2026-12-12T11:24:27.913982Z
 
 rule_versions (
     {id adv:req:input.attribute-cap, version 0}
@@ -840,9 +840,11 @@ rule_versions (
     {id mw:def:uikit.surface.block-sink, version 0}
     {id mw:def:uikit.surface.render-ctx, version 0}
     {id mw:def:uikit.surface.text-renderer, version 0}
+    {id mw:req:ansi.adapter.block-spacing, version 0}
     {id mw:req:ansi.adapter.code-block, version 1}
     {id mw:req:ansi.adapter.color-depth, version 1}
     {id mw:req:ansi.adapter.links, version 0}
+    {id mw:req:ansi.adapter.raw-html, version 0}
     {id mw:req:ansi.adapter.reset-discipline, version 1}
     {id mw:req:ansi.adapter.wrapping, version 1}
     {id mw:req:ansi.style.css-emission, version 0}
@@ -3782,79 +3784,86 @@ impl_evidence (
         {id gfm:def:appendix-a-parsing-strategy.reference-implementations-use-this-parsing-strategy, version 0}
     )}
     {id rendering.ansi, covered_rules (
+        mw:def:ansi.adapter.surface
+        mw:def:ansi.style.cell-style
+        mw:def:ansi.style.color
+        mw:def:ansi.term.emulator
+        mw:def:ansi.term.grid
+        mw:def:ansi.to-html.entry
+        mw:req:ansi.adapter.block-spacing
         mw:req:ansi.adapter.code-block
         mw:req:ansi.adapter.color-depth
         mw:req:ansi.adapter.links
+        mw:req:ansi.adapter.raw-html
         mw:req:ansi.adapter.reset-discipline
-        mw:def:ansi.adapter.surface
-        mw:sem:ansi.annotated.labels
-        mw:def:ansi.style.cell-style
-        mw:def:ansi.style.color
         mw:req:ansi.style.css-emission
-        mw:sem:ansi.style.palette-resolution
-        mw:sem:ansi.term.ansi-encoding
         mw:req:ansi.term.auto-size
-        mw:def:ansi.term.emulator
-        mw:def:ansi.term.grid
         mw:req:ansi.term.html-runs
         mw:req:ansi.term.style-mapping
-        mw:def:ansi.to-html.entry
         mw:req:ansi.to-html.extended-color
         mw:req:ansi.to-html.non-sgr-dropped
         mw:req:ansi.to-html.osc8
-        mw:sem:ansi.to-html.sgr-accumulation
         mw:req:ansi.to-html.sgr-params
         mw:req:ansi.to-html.span-discipline
         mw:req:ansi.to-html.text-and-controls
+        mw:sem:ansi.annotated.labels
+        mw:sem:ansi.style.palette-resolution
+        mw:sem:ansi.term.ansi-encoding
+        mw:sem:ansi.to-html.sgr-accumulation
     ), covered_claims (
+        {impl_name main, rule mw:def:ansi.adapter.surface}
+        {impl_name main, rule mw:def:ansi.style.cell-style}
+        {impl_name main, rule mw:def:ansi.style.color}
+        {impl_name main, rule mw:def:ansi.term.emulator}
+        {impl_name main, rule mw:def:ansi.term.grid}
+        {impl_name main, rule mw:def:ansi.to-html.entry}
+        {impl_name main, rule mw:req:ansi.adapter.block-spacing}
         {impl_name main, rule mw:req:ansi.adapter.code-block}
         {impl_name main, rule mw:req:ansi.adapter.color-depth}
         {impl_name main, rule mw:req:ansi.adapter.links}
+        {impl_name main, rule mw:req:ansi.adapter.raw-html}
         {impl_name main, rule mw:req:ansi.adapter.reset-discipline}
-        {impl_name main, rule mw:def:ansi.adapter.surface}
-        {impl_name main, rule mw:sem:ansi.annotated.labels}
-        {impl_name main, rule mw:def:ansi.style.cell-style}
-        {impl_name main, rule mw:def:ansi.style.color}
         {impl_name main, rule mw:req:ansi.style.css-emission}
-        {impl_name main, rule mw:sem:ansi.style.palette-resolution}
-        {impl_name main, rule mw:sem:ansi.term.ansi-encoding}
         {impl_name main, rule mw:req:ansi.term.auto-size}
-        {impl_name main, rule mw:def:ansi.term.emulator}
-        {impl_name main, rule mw:def:ansi.term.grid}
         {impl_name main, rule mw:req:ansi.term.html-runs}
         {impl_name main, rule mw:req:ansi.term.style-mapping}
-        {impl_name main, rule mw:def:ansi.to-html.entry}
         {impl_name main, rule mw:req:ansi.to-html.extended-color}
         {impl_name main, rule mw:req:ansi.to-html.non-sgr-dropped}
         {impl_name main, rule mw:req:ansi.to-html.osc8}
-        {impl_name main, rule mw:sem:ansi.to-html.sgr-accumulation}
         {impl_name main, rule mw:req:ansi.to-html.sgr-params}
         {impl_name main, rule mw:req:ansi.to-html.span-discipline}
         {impl_name main, rule mw:req:ansi.to-html.text-and-controls}
+        {impl_name main, rule mw:sem:ansi.annotated.labels}
+        {impl_name main, rule mw:sem:ansi.style.palette-resolution}
+        {impl_name main, rule mw:sem:ansi.term.ansi-encoding}
+        {impl_name main, rule mw:sem:ansi.to-html.sgr-accumulation}
     ), rule_versions_seen (
-        {id mw:req:ansi.adapter.code-block, version 0}
-        {id mw:req:ansi.adapter.links, version 0}
-        {id mw:req:ansi.adapter.reset-discipline, version 0}
-        {id mw:def:ansi.adapter.surface, version 0}
-        {id mw:sem:ansi.annotated.labels, version 0}
+        {id mw:def:ansi.adapter.surface, version 1}
         {id mw:def:ansi.style.cell-style, version 0}
         {id mw:def:ansi.style.color, version 0}
-        {id mw:req:ansi.style.css-emission, version 0}
-        {id mw:sem:ansi.style.palette-resolution, version 0}
-        {id mw:sem:ansi.term.ansi-encoding, version 0}
-        {id mw:req:ansi.term.auto-size, version 0}
         {id mw:def:ansi.term.emulator, version 0}
         {id mw:def:ansi.term.grid, version 0}
+        {id mw:def:ansi.to-html.entry, version 0}
+        {id mw:req:ansi.adapter.block-spacing, version 0}
+        {id mw:req:ansi.adapter.code-block, version 1}
+        {id mw:req:ansi.adapter.color-depth, version 1}
+        {id mw:req:ansi.adapter.links, version 0}
+        {id mw:req:ansi.adapter.raw-html, version 0}
+        {id mw:req:ansi.adapter.reset-discipline, version 1}
+        {id mw:req:ansi.style.css-emission, version 0}
+        {id mw:req:ansi.term.auto-size, version 0}
         {id mw:req:ansi.term.html-runs, version 0}
         {id mw:req:ansi.term.style-mapping, version 1}
-        {id mw:def:ansi.to-html.entry, version 0}
         {id mw:req:ansi.to-html.extended-color, version 1}
         {id mw:req:ansi.to-html.non-sgr-dropped, version 0}
         {id mw:req:ansi.to-html.osc8, version 1}
-        {id mw:sem:ansi.to-html.sgr-accumulation, version 0}
         {id mw:req:ansi.to-html.sgr-params, version 0}
         {id mw:req:ansi.to-html.span-discipline, version 0}
         {id mw:req:ansi.to-html.text-and-controls, version 0}
+        {id mw:sem:ansi.annotated.labels, version 0}
+        {id mw:sem:ansi.style.palette-resolution, version 0}
+        {id mw:sem:ansi.term.ansi-encoding, version 0}
+        {id mw:sem:ansi.to-html.sgr-accumulation, version 0}
     )}
     {id rendering.dioxus, covered_rules (
         mw:req:dioxus.html.host-element

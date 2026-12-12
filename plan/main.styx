@@ -1025,6 +1025,8 @@ children (
                         [spec:mw:req:ansi.adapter.color-depth]
                         [spec:mw:sem:ansi.annotated.labels]
                         [spec:mw:sem:ansi.term.ansi-encoding]
+                        [spec:mw:req:ansi.adapter.raw-html]
+                        [spec:mw:req:ansi.adapter.block-spacing]
                     )
                 }
                 deps (core)

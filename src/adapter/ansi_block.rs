@@ -3,12 +3,16 @@
 //! adapter's types and the column/wrapping helpers live in the parent
 //! `ansi` module.
 
-use super::{AnsiAdapter, AnsiError, AnsiWalker, RenderAnsiCustom, visible_len};
-use crate::ansi_style::Color;
+use super::{
+    AnsiAdapter, AnsiError, AnsiWalker, BOLD, DIM, RawHtml, RenderAnsiCustom, visible_len,
+};
+use crate::ansi_style::{CellStyle, Color};
 use crate::node::{AlertKind, Node, TableAlignment};
 
 // [spec:mw:req:bun-ink.overflow]
 impl<R> AnsiAdapter<R> {
+    // [spec:mw:req:ansi.adapter.block-spacing]
+    // [spec:mw:req:ansi.adapter.reset-discipline+1]
     pub(super) fn write_block<Ext>(
         &self,
         node: &Node<Ext>,
@@ -27,9 +31,10 @@ impl<R> AnsiAdapter<R> {
             Node::List {
                 ordered,
                 start,
+                tight,
                 children,
                 ..
-            } => self.write_list(*ordered, *start, children, out)?,
+            } => self.write_list(*ordered, *start, tight.unwrap_or(true), children, out)?,
             // Reachable if callers hand us a bare Item. The List handler
             // normally consumes these.
             Node::Item { children, .. } | Node::TaskItem { children, .. } => {
@@ -62,8 +67,12 @@ impl<R> AnsiAdapter<R> {
             Node::DefinitionTerm { .. } | Node::DefinitionDescription { .. } => {
                 // Handled by the DefinitionList parent only.
             }
-            Node::Html { .. } => {
-                // Drop HTML — no reasonable rendering in a terminal.
+            // [spec:mw:req:ansi.adapter.raw-html]
+            Node::Html { html, .. } => {
+                if self.options.raw_html == RawHtml::Literal {
+                    self.write_text(html.trim_end_matches('\n'), out);
+                    out.push_str("\n\n");
+                }
             }
             Node::FootnoteSection { children, .. } => self.write_footnote_section(children, out)?,
             Node::FootnoteDefinition {
@@ -141,32 +150,52 @@ impl<R> AnsiAdapter<R> {
     where
         R: RenderAnsiCustom<Ext>,
     {
-        let accent = match level {
-            1 => Some(Color::Named(6)),
-            2 => Some(Color::Named(5)),
-            _ => None,
+        let style = CellStyle {
+            fg: match level {
+                1 => Some(Color::Named(6)),
+                2 => Some(Color::Named(5)),
+                _ => None,
+            },
+            ..BOLD
         };
-        let mut style = String::from("\x1b[1");
-        if let Some(accent) = accent {
-            style.push(';');
-            style.push_str(&self.sgr_color(accent, false));
-        }
-        style.push('m');
         let mut text = String::new();
-        self.write_inlines(children, &mut text)?;
-        self.write_text(&format!("{style}{text}\x1b[0m"), out);
+        self.styled(style, &mut text, |text| self.write_inlines(children, text))?;
+        self.write_text(&text, out);
         out.push('\n');
         if level == 1 {
             let width = self.width().unwrap_or_else(|| visible_len(&text).max(1));
             let bar_width = visible_len(&text).min(width);
-            out.push_str(&style);
-            for _ in 0..bar_width {
-                out.push('━');
-            }
-            out.push_str("\x1b[0m\n");
+            out.push_str(&self.run(style, &"━".repeat(bar_width)));
+            out.push('\n');
         }
         out.push('\n');
         Ok(())
+    }
+
+    /// Write a container's rendered `body` with `first` before its first
+    /// line, `rest` before each later line and `blank` for an empty line,
+    /// then the container's blank separator line.
+    // The body's own trailing blank lines are dropped, so a container ends
+    // in exactly one blank line whatever its last child was.
+    // [spec:mw:req:ansi.adapter.block-spacing]
+    fn write_prefixed(&self, body: &str, first: &str, rest: &str, blank: &str, out: &mut String) {
+        let body = body.trim_end_matches('\n');
+        for (index, line) in body.split('\n').enumerate() {
+            if index == 0 {
+                out.push_str(if line.is_empty() {
+                    first.trim_end()
+                } else {
+                    first
+                });
+            } else if line.is_empty() {
+                out.push_str(blank);
+            } else {
+                out.push_str(rest);
+            }
+            out.push_str(line);
+            out.push('\n');
+        }
+        out.push('\n');
     }
 
     fn write_block_quote<Ext>(
@@ -178,21 +207,17 @@ impl<R> AnsiAdapter<R> {
         R: RenderAnsiCustom<Ext>,
     {
         let buf = self.indented(2, || self.block_buffer(children))?;
-        for line in buf.split_inclusive('\n') {
-            if line == "\n" {
-                out.push_str("\x1b[2m│\x1b[0m\n");
-            } else {
-                out.push_str("\x1b[2m│\x1b[0m ");
-                out.push_str(line);
-            }
-        }
+        let bar = self.run(DIM, "│");
+        self.write_prefixed(&buf, &format!("{bar} "), &format!("{bar} "), &bar, out);
         Ok(())
     }
 
+    // [spec:mw:req:ansi.adapter.block-spacing]
     fn write_list<Ext>(
         &self,
         ordered: bool,
         start: Option<u64>,
+        tight: bool,
         children: &[Node<Ext>],
         out: &mut String,
     ) -> Result<(), AnsiError>
@@ -201,52 +226,61 @@ impl<R> AnsiAdapter<R> {
     {
         let mut count = start.unwrap_or(1);
         for child in children {
-            let prefix = if ordered {
+            let mut prefix = if ordered {
                 let p = format!("  {count}. ");
                 count += 1;
                 p
             } else {
                 "  • ".to_string()
             };
-            let body = self.indented(visible_len(&prefix), || self.list_item_body(child))?;
-            let mut first = true;
-            for line in body.split_inclusive('\n') {
-                if first {
-                    out.push_str(&prefix);
-                    first = false;
-                } else if line != "\n" {
-                    for _ in 0..visible_len(&prefix) {
-                        out.push(' ');
-                    }
-                }
-                out.push_str(line);
+            if let Node::TaskItem { checked, .. } = child {
+                prefix.push_str(if *checked { "[x] " } else { "[ ] " });
             }
+            let columns = visible_len(&prefix);
+            let body = self.indented(columns, || self.list_item_body(child, tight))?;
+            let mut item = String::new();
+            self.write_prefixed(&body, &prefix, &" ".repeat(columns), "", &mut item);
+            if tight {
+                item.pop();
+            }
+            out.push_str(&item);
         }
-        out.push('\n');
+        if tight {
+            out.push('\n');
+        }
         Ok(())
     }
 
     /// An item's blocks rendered without its marker; a non-item child is
-    /// rendered as the block it is.
-    fn list_item_body<Ext>(&self, child: &Node<Ext>) -> Result<String, AnsiError>
+    /// rendered as the block it is. A tight list's paragraphs take no
+    /// blank line after them, as in HTML, where they lose their `<p>`.
+    fn list_item_body<Ext>(&self, child: &Node<Ext>, tight: bool) -> Result<String, AnsiError>
     where
         R: RenderAnsiCustom<Ext>,
     {
+        let mut body = String::new();
         match child {
             Node::Item { children, .. } | Node::TaskItem { children, .. } => {
-                self.block_buffer(children)
+                for block in children {
+                    match block {
+                        Node::Paragraph { children, .. } if tight => {
+                            let mut text = String::new();
+                            self.write_inlines(children, &mut text)?;
+                            self.write_text(&text, &mut body);
+                            body.push('\n');
+                        }
+                        other => self.write_block(other, &mut body)?,
+                    }
+                }
             }
-            other => {
-                let mut body = String::new();
-                self.write_block(other, &mut body)?;
-                Ok(body)
-            }
+            other => self.write_block(other, &mut body)?,
         }
+        Ok(body)
     }
 
     // Three-way dispatch on the first word of the info string. All three
     // forms guarantee a trailing newline plus a blank separator line.
-    // [spec:mw:req:ansi.adapter.code-block]
+    // [spec:mw:req:ansi.adapter.code-block+1]
     fn write_code_block(&self, info: Option<&str>, literal: &str, out: &mut String) {
         let lang = info
             .and_then(|s| s.split_whitespace().next())
@@ -303,32 +337,32 @@ impl<R> AnsiAdapter<R> {
     /// background.
     fn write_fenced_literal(&self, lang: Option<&str>, literal: &str, out: &mut String) {
         if let Some(lang) = lang {
-            out.push_str("\x1b[2m");
-            self.write_text(lang, out);
-            out.push_str("\x1b[0m\n");
+            self.write_text(&self.run(DIM, lang), out);
+            out.push('\n');
         }
-        let band = format!("\x1b[{}m", self.sgr_color(Color::Palette(236), true));
+        let band = CellStyle {
+            bg: Some(Color::Palette(236)),
+            ..CellStyle::default()
+        };
         let mut wrapped = String::new();
         let highlighted = lang.map(|language| self.highlight_code(language, literal));
         self.indented(2, || {
             self.write_text(highlighted.as_deref().unwrap_or(literal), &mut wrapped)
         });
         for line in wrapped.split_terminator('\n') {
-            out.push_str(&band);
-            out.push_str("  ");
-            out.push_str(line);
-            out.push_str("\x1b[0m\n");
+            self.styled(band, out, |out| {
+                out.push_str("  ");
+                out.push_str(line);
+            });
+            out.push('\n');
         }
         out.push('\n');
     }
 
     fn write_thematic_break(&self, out: &mut String) {
         let width = self.width().unwrap_or(60);
-        out.push_str("\x1b[2m");
-        for _ in 0..width {
-            out.push('─');
-        }
-        out.push_str("\x1b[0m\n\n");
+        out.push_str(&self.run(DIM, &"─".repeat(width)));
+        out.push_str("\n\n");
     }
 
     fn write_alert<Ext>(
@@ -348,23 +382,19 @@ impl<R> AnsiAdapter<R> {
             AlertKind::Warning => (Color::Named(1), "Warning"),
             AlertKind::Caution => (Color::Named(9), "Caution"),
         };
-        let color = self.sgr_color(accent, false);
-        out.push_str("\x1b[1;");
-        out.push_str(&color);
-        out.push('m');
-        self.write_text(title.unwrap_or(default_title), out);
-        out.push_str("\x1b[0m\n");
+        let style = CellStyle {
+            fg: Some(accent),
+            ..BOLD
+        };
+        self.write_text(&self.run(style, title.unwrap_or(default_title)), out);
+        out.push('\n');
         let body = self.indented(2, || self.block_buffer(children))?;
-        for line in body.split_inclusive('\n') {
-            out.push_str("\x1b[");
-            out.push_str(&color);
-            if line == "\n" {
-                out.push_str("m│\x1b[0m\n");
-            } else {
-                out.push_str("m│\x1b[0m ");
-                out.push_str(line);
-            }
-        }
+        let bar = CellStyle {
+            fg: Some(accent),
+            ..CellStyle::default()
+        };
+        let bar = self.run(bar, "│");
+        self.write_prefixed(&body, &format!("{bar} "), &format!("{bar} "), &bar, out);
         Ok(())
     }
 
@@ -382,15 +412,13 @@ impl<R> AnsiAdapter<R> {
                 Node::DefinitionDescription { children: desc, .. },
             ] = chunk
             {
-                out.push_str("\x1b[1m");
                 let mut title = String::new();
-                self.write_inlines(term, &mut title)?;
+                self.styled(BOLD, &mut title, |title| self.write_inlines(term, title))?;
                 self.write_text(&title, out);
-                out.push_str("\x1b[0m\n");
+                out.push('\n');
                 self.write_definition_body(desc, out)?;
             }
         }
-        out.push('\n');
         Ok(())
     }
 
@@ -402,16 +430,11 @@ impl<R> AnsiAdapter<R> {
     where
         R: RenderAnsiCustom<Ext>,
     {
+        let mut body = String::new();
         for d in desc {
-            let mut body = String::new();
             self.indented(2, || self.write_block(d, &mut body))?;
-            for line in body.split_inclusive('\n') {
-                if line != "\n" {
-                    out.push_str("  ");
-                }
-                out.push_str(line);
-            }
         }
+        self.write_prefixed(&body, "  ", "  ", "", out);
         Ok(())
     }
 
@@ -426,7 +449,8 @@ impl<R> AnsiAdapter<R> {
         if children.is_empty() {
             return Ok(());
         }
-        self.write_text("\x1b[2m---\x1b[0m\n", out);
+        self.write_text(&self.run(DIM, "---"), out);
+        out.push('\n');
         self.write_children(children, out)
     }
 
@@ -439,17 +463,10 @@ impl<R> AnsiAdapter<R> {
     where
         R: RenderAnsiCustom<Ext>,
     {
-        let prefix = format!("\x1b[2m[^{label}]\x1b[0m ");
+        let prefix = format!("{} ", self.run(DIM, &format!("[^{label}]")));
         let columns = visible_len(&prefix);
         let body = self.indented(columns, || self.block_buffer(children))?;
-        for (index, line) in body.split_inclusive('\n').enumerate() {
-            if index == 0 {
-                out.push_str(&prefix);
-            } else if line != "\n" {
-                out.push_str(&" ".repeat(columns));
-            }
-            out.push_str(line);
-        }
+        self.write_prefixed(&body, &prefix, &" ".repeat(columns), "", out);
         Ok(())
     }
 
