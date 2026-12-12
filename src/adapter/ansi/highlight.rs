@@ -28,16 +28,12 @@ impl<R> AnsiAdapter<R> {
         std::mem::take(&mut self.highlighter.borrow_mut().diagnostics)
     }
 
-    // Colourless output is not highlighted at all, so it loads no grammar.
-    // [spec:mw:req:ansi.adapter.color-depth+2]
-    pub(super) fn highlight_code(&self, language: &str, source: &str) -> String {
+    /// The spans `language` gives `source`, ordered for painting; none
+    /// without a provider, and none, with a diagnostic, when it fails.
+    fn syntax_spans(&self, language: &str, source: &str) -> Vec<crate::SyntaxSpan> {
         let mut state = self.highlighter.borrow_mut();
-        let Some(provider) = state
-            .provider
-            .as_mut()
-            .filter(|_| self.options.color != ColorDepth::Plain)
-        else {
-            return source.to_owned();
+        let Some(provider) = state.provider.as_mut() else {
+            return Vec::new();
         };
         let result = provider.highlight(language, source);
         let diagnostics = provider.take_diagnostics();
@@ -46,7 +42,7 @@ impl<R> AnsiAdapter<R> {
             Ok(spans) => spans,
             Err(error) => {
                 state.diagnostics.push(error);
-                return source.to_owned();
+                return Vec::new();
             }
         };
         spans.retain(|span| {
@@ -55,6 +51,32 @@ impl<R> AnsiAdapter<R> {
             })
         });
         spans.sort_by(paint_order);
+        spans
+    }
+
+    /// The theme's colour for `capture`, else its default accent.
+    // [spec:mw:req:ansi.adapter.theme]
+    fn capture_color(&self, capture: &str) -> Option<Color> {
+        self.options
+            .theme
+            .syntax
+            .capture_color(capture)
+            .or_else(|| capture_accent(capture).map(accent_color))
+    }
+
+    // Colourless output is not highlighted at all, so it loads no grammar.
+    // Text no capture colours takes the theme's code colour.
+    // [spec:mw:req:ansi.adapter.color-depth+2]
+    // [spec:mw:req:ansi.adapter.theme]
+    pub(super) fn highlight_code(&self, language: Option<&str>, source: &str) -> String {
+        if self.options.color == ColorDepth::Plain {
+            return source.to_owned();
+        }
+        let base = self.options.theme.code_block.fg;
+        let spans = match language {
+            Some(language) => self.syntax_spans(language, source),
+            None => Vec::new(),
+        };
         let mut boundaries: BTreeMap<usize, Vec<(bool, usize)>> = BTreeMap::new();
         boundaries.entry(0).or_default();
         boundaries.entry(source.len()).or_default();
@@ -83,8 +105,9 @@ impl<R> AnsiAdapter<R> {
             let end = window[1].0;
             let accent = active
                 .last()
-                .and_then(|&rank| capture_accent(&spans[rank].capture))
-                .and_then(|accent| self.sgr_color(accent_color(accent), false));
+                .and_then(|&rank| self.capture_color(&spans[rank].capture))
+                .or(base)
+                .and_then(|color| self.sgr_color(color, false));
             if let Some(accent) = accent {
                 // A reset after the final newline creates a phantom code-block
                 // line. Keep newlines outside each span's color sequence.
@@ -127,7 +150,7 @@ fn accent_color(accent: SyntaxAccent) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{AnsiOptions, ColorDepth, SyntaxSpan};
+    use crate::{AnsiOptions, AnsiTheme, ColorDepth, SyntaxRole, SyntaxSpan};
 
     struct Provider;
     impl SyntaxHighlighter for Provider {
@@ -171,7 +194,7 @@ mod tests {
                 color: ColorDepth::TrueColor,
                 ..Default::default()
             });
-        let output = adapter.highlight_code("test", "fn xxé");
+        let output = adapter.highlight_code(Some("test"), "fn xxé");
         assert_eq!(strip_ansi_escapes::strip_str(&output), "fn xxé");
         assert!(output.starts_with("\x1b[38;2;97;175;239mfn\x1b[39m"));
         assert!(output.contains("\x1b[39mxx"));
@@ -181,7 +204,7 @@ mod tests {
             "partial injection"
         );
         assert!(adapter.take_highlight_diagnostics().is_empty());
-        assert_eq!(adapter.highlight_code("fail", "source"), "source");
+        assert_eq!(adapter.highlight_code(Some("fail"), "source"), "source");
         assert_eq!(adapter.take_highlight_diagnostics().len(), 2);
     }
 
@@ -200,7 +223,7 @@ mod tests {
                     color: depth,
                     ..Default::default()
                 });
-            let output = adapter.highlight_code("test", "fn xxé");
+            let output = adapter.highlight_code(Some("test"), "fn xxé");
             assert_eq!(strip_ansi_escapes::strip_str(&output), "fn xxé");
             match depth {
                 ColorDepth::Plain => {
@@ -215,6 +238,63 @@ mod tests {
                 ColorDepth::TrueColor => assert!(output.contains("38;2;")),
             }
         }
+    }
+
+    // [spec:mw:req:ansi.adapter.theme/test]
+    #[test]
+    fn syntax_theme_overrides_accents_and_colours_the_rest() -> Result<(), String> {
+        struct Painted {
+            default: String,
+            themed: String,
+        }
+
+        fn painted() -> Painted {
+            let paint = |theme: AnsiTheme| {
+                AnsiAdapter::new()
+                    .with_highlighter(Provider)
+                    .with_options(AnsiOptions {
+                        color: ColorDepth::TrueColor,
+                        theme,
+                        ..Default::default()
+                    })
+                    .highlight_code(Some("test"), "fn xxé")
+            };
+            let mut theme = AnsiTheme::default();
+            theme
+                .syntax
+                .set(SyntaxRole::Function, Some(Color::Rgb(1, 2, 3)));
+            theme.code_block.fg = Some(Color::Rgb(7, 8, 9));
+            Painted {
+                default: paint(AnsiTheme::default()),
+                themed: paint(theme),
+            }
+        }
+
+        fn assert_painted(Painted { default, themed }: Painted) -> Result<(), String> {
+            let mut problems = Vec::new();
+            if !default.starts_with("\x1b[38;2;97;175;239mfn\x1b[39m") {
+                problems.push(format!("default function accent: {default:?}"));
+            }
+            if !themed.starts_with("\x1b[38;2;1;2;3mfn\x1b[39m") {
+                problems.push(format!("themed function role: {themed:?}"));
+            }
+            if !themed.contains("\x1b[38;2;152;195;121m") {
+                problems.push(format!("unthemed string keeps its accent: {themed:?}"));
+            }
+            if !themed.contains("\x1b[38;2;7;8;9mxx\x1b[39m") {
+                problems.push(format!("uncaptured code takes the code colour: {themed:?}"));
+            }
+            if strip_ansi_escapes::strip_str(&themed) != "fn xxé" {
+                problems.push(format!("text kept: {themed:?}"));
+            }
+            if problems.is_empty() {
+                Ok(())
+            } else {
+                Err(problems.join("\n"))
+            }
+        }
+
+        assert_painted(painted())
     }
 
     // [spec:mw:req:bun-ink.highlighting/test]

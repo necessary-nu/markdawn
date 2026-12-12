@@ -27,7 +27,14 @@ mod block;
 
 mod highlight;
 mod layout;
+mod theme;
 use layout::{strip_sgr, visible_len, write_wrapped};
+
+pub use crate::ansi_style::Color as AnsiColor;
+pub use theme::{
+    AlertTheme, AnsiTheme, CodeBlockTheme, ColorPair, HeadingTheme, LinkTheme, QuoteTheme,
+    SyntaxRole, SyntaxTheme,
+};
 
 /// Errors surfaced by the ANSI adapter or its streaming sink.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,7 +75,7 @@ pub enum ColorDepth {
 }
 
 /// What the adapter does with raw HTML, which a terminal cannot render.
-// [spec:mw:def:ansi.adapter.surface+1]
+// [spec:mw:def:ansi.adapter.surface+2]
 // [spec:mw:req:ansi.adapter.raw-html]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RawHtml {
@@ -92,6 +99,8 @@ pub struct AnsiOptions {
     pub color: ColorDepth,
     /// Raw HTML handling. Defaults to omitting it.
     pub raw_html: RawHtml,
+    /// Colours replacing the adapter's defaults.
+    pub theme: AnsiTheme,
 }
 
 impl AnsiOptions {
@@ -101,6 +110,7 @@ impl AnsiOptions {
         hyperlinks: true,
         color: ColorDepth::Ansi256,
         raw_html: RawHtml::Omit,
+        theme: AnsiTheme::DEFAULT,
     };
 }
 
@@ -148,7 +158,7 @@ impl<'a, Ext> AnsiWalker<'a, Ext> {
     }
 }
 
-// [spec:mw:def:ansi.adapter.surface+1]
+// [spec:mw:def:ansi.adapter.surface+2]
 pub struct AnsiAdapter<R = ()> {
     custom: R,
     options: AnsiOptions,
@@ -316,18 +326,7 @@ impl<R> AnsiAdapter<R> {
             inverse: run.inverse && !outer.inverse,
         };
         out.push_str(&self.sgr_open(added));
-        self.style.set(CellStyle {
-            fg: run.fg.or(outer.fg),
-            bg: run.bg.or(outer.bg),
-            bold: outer.bold || run.bold,
-            dim: outer.dim || run.dim,
-            italic: outer.italic || run.italic,
-            underline: outer.underline || run.underline,
-            strike: outer.strike || run.strike,
-            inverse: outer.inverse || run.inverse,
-        });
-        let result = content(out);
-        self.style.set(outer);
+        let result = self.assume(run, || content(out));
         let mut restore = CellStyle::default();
         if added.bold || added.dim {
             out.push_str("\x1b[22m");
@@ -354,6 +353,56 @@ impl<R> AnsiAdapter<R> {
         }
         out.push_str(&self.sgr_open(restore));
         result
+    }
+
+    /// Run `render` as inside a run of `style` whose escapes the caller
+    /// writes, so nested runs restore it when they close.
+    fn assume<T>(&self, run: CellStyle, render: impl FnOnce() -> T) -> T {
+        let outer = self.style.get();
+        self.style.set(CellStyle {
+            fg: run.fg.or(outer.fg),
+            bg: run.bg.or(outer.bg),
+            bold: outer.bold || run.bold,
+            dim: outer.dim || run.dim,
+            italic: outer.italic || run.italic,
+            underline: outer.underline || run.underline,
+            strike: outer.strike || run.strike,
+            inverse: outer.inverse || run.inverse,
+        });
+        let result = render();
+        self.style.set(outer);
+        result
+    }
+
+    /// Each line of `body` in its own run of `style`, so the style survives
+    /// the prefixes a container writes between lines.
+    // [spec:mw:req:ansi.adapter.theme]
+    fn tint_lines(&self, style: CellStyle, body: &str) -> String {
+        if style == CellStyle::default() {
+            return body.to_owned();
+        }
+        body.split('\n')
+            .map(|line| {
+                if line.is_empty() {
+                    String::new()
+                } else {
+                    self.run(style, line)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    /// Dim, unless the theme gives the role a colour of its own.
+    // [spec:mw:req:ansi.adapter.theme]
+    fn dim_or(&self, color: Option<Color>) -> CellStyle {
+        match color {
+            Some(color) => CellStyle {
+                fg: Some(color),
+                ..CellStyle::default()
+            },
+            None => DIM,
+        }
     }
 
     fn run(&self, style: CellStyle, text: &str) -> String {
@@ -404,7 +453,7 @@ impl<R> AnsiAdapter<R> {
     // [spec:mw:req:bun-ink.highlighting]
     pub fn render_code(&self, language: &str, source: &str) -> String {
         let mut out = String::new();
-        self.write_text(&self.highlight_code(language, source), &mut out);
+        self.write_text(&self.highlight_code(Some(language), source), &mut out);
         out
     }
 
@@ -419,6 +468,7 @@ impl<R> AnsiAdapter<R> {
     }
 
     // [spec:mw:req:ansi.adapter.reset-discipline+1]
+    // [spec:mw:req:ansi.adapter.theme]
     fn write_inline<Ext>(&self, node: &Node<Ext>, out: &mut String) -> Result<(), AnsiError>
     where
         R: RenderAnsiCustom<Ext>,
@@ -451,9 +501,10 @@ impl<R> AnsiAdapter<R> {
                 out.push('}');
             }
             Node::Highlight { children, .. } => {
+                let mark = self.options.theme.mark;
                 let marked = CellStyle {
-                    fg: Some(Color::Named(0)),
-                    bg: Some(Color::Named(3)),
+                    fg: Some(mark.fg.unwrap_or(Color::Named(0))),
+                    bg: Some(mark.bg.unwrap_or(Color::Named(3))),
                     ..CellStyle::default()
                 };
                 self.styled(marked, out, |out| self.write_inlines(children, out))?
@@ -467,16 +518,25 @@ impl<R> AnsiAdapter<R> {
                 children,
                 ..
             } => {
+                let link = self.options.theme.link;
+                let label = CellStyle {
+                    fg: link.fg,
+                    ..CellStyle::default()
+                };
                 if self.options.hyperlinks {
                     out.push_str("\x1b]8;;");
                     out.push_str(destination);
                     out.push_str("\x1b\\");
-                    self.write_inlines(children, out)?;
+                    self.styled(label, out, |out| self.write_inlines(children, out))?;
                     out.push_str("\x1b]8;;\x1b\\");
                 } else {
-                    self.write_inlines(children, out)?;
+                    self.styled(label, out, |out| self.write_inlines(children, out))?;
                     out.push_str(" (");
-                    out.push_str(destination);
+                    let url = CellStyle {
+                        fg: link.url,
+                        ..CellStyle::default()
+                    };
+                    out.push_str(&self.run(url, destination));
                     out.push(')');
                 }
             }
@@ -486,8 +546,10 @@ impl<R> AnsiAdapter<R> {
                 out.push(']');
             }
             Node::CodeSpan { code, .. } => {
+                let theme = self.options.theme.inline_code;
                 let span = CellStyle {
-                    bg: Some(Color::Palette(237)),
+                    fg: theme.fg,
+                    bg: Some(theme.bg.unwrap_or(Color::Palette(237))),
                     ..CellStyle::default()
                 };
                 out.push_str(&self.run(span, code));
@@ -536,7 +598,7 @@ impl<R> AnsiAdapter<R> {
 }
 
 /// Streaming sink wrapper (symmetrical with `HtmlSink` / `TypstSink`).
-// [spec:mw:def:ansi.adapter.surface+1]
+// [spec:mw:def:ansi.adapter.surface+2]
 pub struct AnsiSink<S, R = ()> {
     inner: S,
     adapter: AnsiAdapter<R>,

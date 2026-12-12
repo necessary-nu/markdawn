@@ -20,7 +20,7 @@ loading React or Ink. Standalone executable embedding is separate work.
 
 ## ANSI API
 
-> [spec:mw:def:bun-ink.ansi-api+2]
+> [spec:mw:def:bun-ink.ansi-api+3]
 > `parseToAnsi(source, options?)` returns an ANSI string. `AnsiParser` accepts
 > options at construction and exposes `pushStr`, `finish`, `takeEvents`,
 > `renderAnsi`, `setOptions`, `setSource` and `free`. Options are `width`
@@ -28,8 +28,15 @@ loading React or Ink. Standalone executable embedding is separate work.
 > (`0`, `16`, `256` or `24`, default `256`; `0` is `ColorDepth::Plain`,
 > output without any SGR sequence, as chalk emits at level 0),
 > `hyperlinks` (default false), `highlight` (default true),
-> `maxInputBytes` (positive integer, default 1048576) and `rawHtml`
-> (`'omit'` or `'literal'`, default `'omit'`). Null
+> `maxInputBytes` (positive integer, default 1048576), `rawHtml`
+> (`'omit'` or `'literal'`, default `'omit'`) and `theme`, the roles of
+> `[spec:mw:req:ansi.adapter.theme]` with each colour a `'#rrggbb'`
+> string: `heading` (`h1`–`h6`, each `{color, bold, italic, rule}`),
+> `inlineCode` and `mark` (`{fg, bg}`), `codeBlock` (`{fg, bg, label}`),
+> `syntax` (a role name to a colour), `link` (`{fg, url}`), `blockquote`
+> (`{bar, fg}`), `alert` (`{note, tip, important, warning, caution}`),
+> `tableBorder`, `listBullet` and `thematicBreak`. Every theme field is
+> optional; an unknown key or a malformed colour is an invalid option. Null
 > options have the same meaning as omission. Invalid options raise a JS Error
 > without changing the parser's existing options.
 > `highlightToAnsi(code, language, options?)` renders code without Markdown:
@@ -127,7 +134,7 @@ loading React or Ink. Standalone executable embedding is separate work.
 
 ## Ink component
 
-> [spec:mw:req:bun-ink.component+1]
+> [spec:mw:req:bun-ink.component+2]
 > `Markdown` MUST accept either a `source` string or an
 > `AsyncIterable<string>` as `stream`, plus render options, `color` and
 > `dimColor` styling for its text, and an optional `onError` callback. These
@@ -142,8 +149,11 @@ loading React or Ink. Standalone executable embedding is separate work.
 > provisional blocks using the ANSI event protocol and completion MUST
 > finalize the parser. The rendered text MUST agree with the standalone ANSI
 > API. `color` and `dimColor` apply as on Ink's `<Text>` and MUST persist
-> across every styled run. The component MUST batch changes through React
-> rather than write directly to stdout.
+> across every styled run. Render options, `theme` included, are compared
+> by value: a new but equal `theme` object does not re-render, and a
+> changed one re-renders retained content as `setOptions` does, without
+> restarting a stream or reparsing a growing source. The component MUST
+> batch changes through React rather than write directly to stdout.
 
 > [spec:mw:req:bun-ink.resize]
 > Without an explicit width the component MUST follow Ink's stdout columns,

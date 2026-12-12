@@ -14,8 +14,9 @@ pub mod vdom;
 
 #[cfg(feature = "ansi")]
 pub use self::ansi::{
-    AnsiAdapter, AnsiError, AnsiOptions, AnsiSink, AnsiWalker, ColorDepth, RawHtml,
-    RenderAnsiCustom,
+    AlertTheme, AnsiAdapter, AnsiColor, AnsiError, AnsiOptions, AnsiSink, AnsiTheme, AnsiWalker,
+    CodeBlockTheme, ColorDepth, ColorPair, HeadingTheme, LinkTheme, QuoteTheme, RawHtml,
+    RenderAnsiCustom, SyntaxRole, SyntaxTheme,
 };
 // [spec:mw:def:html.adapter.surface]
 pub use self::html::{HtmlAdapter, HtmlError, HtmlSink, RenderHtmlCustom};

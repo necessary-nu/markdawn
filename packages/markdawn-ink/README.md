@@ -126,6 +126,37 @@ unchanged, and code is left unhighlighted, so no grammar is loaded. OSC 8 hyperl
 labels clickable in supporting terminals; otherwise leave hyperlinks disabled
 to display `label (url)`. `maxInputBytes` is fixed for each parser/component source.
 
+`theme` replaces the default colours, for example to suit a light terminal.
+Every field is optional and an unset one keeps its default; colours are
+`'#rrggbb'` and are reduced to `colorDepth` like any other, so `colorDepth: 0`
+still emits none. An unknown key or a malformed colour throws.
+
+```ts
+const light: AnsiTheme = {
+  heading: {h1: {color: '#005f87', rule: true}, h2: {color: '#875f00', italic: true}},
+  inlineCode: {fg: '#24292f', bg: '#eaeef2'},
+  codeBlock: {fg: '#24292f', bg: '#f6f8fa', label: '#57606a'},
+  syntax: {keyword: '#cf222e', string: '#0a3069', number: '#0550ae', comment: '#6e7781', function: '#8250df'},
+  link: {fg: '#0969da', url: '#57606a'},
+  blockquote: {bar: '#d0d7de', fg: '#57606a'},
+  mark: {fg: '#24292f', bg: '#fff8c5'},
+  alert: {note: '#0969da', warning: '#9a6700'},
+  tableBorder: '#d0d7de', listBullet: '#57606a', thematicBreak: '#d0d7de',
+};
+parseToAnsi(source, {theme: light});
+```
+
+`heading` takes `h1` to `h6`, each with `color`, `bold`, `italic` and `rule`
+(a `━` line underneath; only `h1` has one by default). `syntax` takes the roles
+`keyword`, `string`, `number`, `comment`, `function`, `type`, `variable`,
+`constant`, `builtin`, `operator`, `punctuation`, `attribute`, `property`, `tag`,
+`meta`, `escape` and `label`. A capture takes its most specific role the theme
+colours (`function.builtin` is `builtin` before `function`, `number` before
+`constant`), then its default colour; code no role or default colours takes
+`codeBlock.fg`. `<Markdown theme={…}>` compares the theme by value, so an
+inline object does not re-render, while a changed theme restyles the retained
+blocks without reparsing.
+
 `takeEvents()` drains `{type: 'upsert', id, provisional, ansi}` and
 `{type: 'delete', id}` events. IDs are strings. Reconcile them in an insertion-ordered
 Map: replace existing values without moving their IDs, and remove deletions.

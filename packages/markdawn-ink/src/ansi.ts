@@ -5,7 +5,43 @@ import {
 } from '../wasm/markdawn_wasm_bindgen.js';
 export {availableLanguages, loadedLanguages, loadLanguage} from './grammars';
 
-// [spec:mw:def:bun-ink.ansi-api+2]
+/** A theme colour, `'#rrggbb'`. */
+export type AnsiColor = `#${string}`;
+
+export interface AnsiHeadingTheme {
+  color?: AnsiColor | null;
+  bold?: boolean | null;
+  italic?: boolean | null;
+  /** Draw a `━` rule under the heading. Level 1 has one by default. */
+  rule?: boolean | null;
+}
+
+export type AnsiSyntaxRole =
+  | 'keyword' | 'string' | 'number' | 'comment' | 'function' | 'type' | 'variable' | 'constant' | 'builtin'
+  | 'operator' | 'punctuation' | 'attribute' | 'property' | 'tag' | 'meta' | 'escape' | 'label';
+
+/**
+ * Colours replacing the renderer's defaults. Every field is optional and an
+ * unset one keeps its default; colours are reduced to `colorDepth`.
+ */
+// [spec:mw:def:bun-ink.ansi-api+3]
+export interface AnsiTheme {
+  heading?: Partial<Record<'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6', AnsiHeadingTheme | null>> | null;
+  inlineCode?: {fg?: AnsiColor | null; bg?: AnsiColor | null} | null;
+  /** `fg` colours code that no syntax role covers; `label` is the language line. */
+  codeBlock?: {fg?: AnsiColor | null; bg?: AnsiColor | null; label?: AnsiColor | null} | null;
+  syntax?: Partial<Record<AnsiSyntaxRole, AnsiColor | null>> | null;
+  /** `url` colours the destination in the `label (url)` form used without hyperlinks. */
+  link?: {fg?: AnsiColor | null; url?: AnsiColor | null} | null;
+  blockquote?: {bar?: AnsiColor | null; fg?: AnsiColor | null} | null;
+  mark?: {fg?: AnsiColor | null; bg?: AnsiColor | null} | null;
+  alert?: Partial<Record<'note' | 'tip' | 'important' | 'warning' | 'caution', AnsiColor | null>> | null;
+  tableBorder?: AnsiColor | null;
+  listBullet?: AnsiColor | null;
+  thematicBreak?: AnsiColor | null;
+}
+
+// [spec:mw:def:bun-ink.ansi-api+3]
 export interface AnsiOptions {
   width?: number;
   colorDepth?: 0 | 16 | 256 | 24;
@@ -14,6 +50,7 @@ export interface AnsiOptions {
   maxInputBytes?: number;
   /** `'omit'` (default) drops raw HTML; `'literal'` shows its source as plain text. */
   rawHtml?: 'omit' | 'literal';
+  theme?: AnsiTheme | null;
 }
 
 export type AnsiEvent =
@@ -35,7 +72,7 @@ export function parseToAnsi(source: string, options?: AnsiOptions | null): strin
  * expanded and lines wrapped to `width`, with no code-block background.
  * An unknown or unselected language returns the code uncoloured.
  */
-// [spec:mw:def:bun-ink.ansi-api+2]
+// [spec:mw:def:bun-ink.ansi-api+3]
 export function highlightToAnsi(code: string, language: string, options?: AnsiOptions | null): string {
   if (typeof code !== 'string') throw new TypeError('code must be a string');
   if (typeof language !== 'string') throw new TypeError('language must be a string');

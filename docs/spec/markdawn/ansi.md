@@ -282,15 +282,15 @@ behind `terminal`.
 
 ## Emitting — node tree to ANSI
 
-> [spec:mw:def:ansi.adapter.surface+1]
+> [spec:mw:def:ansi.adapter.surface+2]
 > `AnsiAdapter<R>` renders a `Node<Ext>` tree to styled terminal text.
 > It is stateless across renders — all configuration lives on the `Copy`
-> `AnsiOptions` (`width`, `hyperlinks`, `color`, `raw_html`) installed by
-> `with_options` — so one adapter may be reused for any number of
-> `render`, `render_node`, `render_many` and `render_code` calls.
+> `AnsiOptions` (`width`, `hyperlinks`, `color`, `raw_html`, `theme`)
+> installed by `with_options` — so one adapter may be reused for any
+> number of `render`, `render_node`, `render_many` and `render_code` calls.
 > `render_code(language, source)` renders code alone: the highlighter's
-> colours, with the tab expansion and wrapping of a fenced block's text
-> but no label, band or indent. `render` maps a
+> colours over the theme's code colour, with the tab expansion and
+> wrapping of a fenced block's text but no label, band or indent. `render` maps a
 > `StreamItem<Node<Ext>>` to a `StreamItem<String>`, passing `Delete`
 > through untouched and preserving the emission's `id` and `provisional`
 > flag. `Node::Custom` payloads are delegated to the `R: RenderAnsiCustom<Ext>`
@@ -370,7 +370,7 @@ behind `terminal`.
 > `ESC[0m`. `ansi` fences and `terminal` transcripts, which reproduce
 > foreign styling verbatim, keep their own `ESC[0m` handling.
 
-> [spec:mw:req:ansi.adapter.code-block+2]
+> [spec:mw:req:ansi.adapter.code-block+3]
 > A fenced block dispatches on the first whitespace-delimited word of
 > its info string, ignoring any further words. `ansi` means the literal
 > is already styled and MUST be emitted verbatim, with a single
@@ -381,11 +381,45 @@ behind `terminal`.
 > cursor traffic entirely; without that feature it falls back to
 > verbatim passthrough. At `ColorDepth::Plain` verbatim output keeps
 > every byte except its SGR sequences and appends no reset. Any other info string (or none) is treated as
-> source code: a dim language label line when a language is present,
-> then each line prefixed with `ESC[48;5;236m` and two spaces and
-> terminated with `ESC[49m` before its newline, so the background band
-> stops at the text rather than running to the terminal edge. All three
+> source code: a language label line when a language is present, then
+> each line prefixed with the code-block background (`ESC[48;5;236m`
+> unless the theme sets one) and two spaces and terminated with
+> `ESC[49m` before its newline, so the background band stops at the
+> text rather than running to the terminal edge. All three
 > forms guarantee a trailing newline and then a blank separator line.
+
+> [spec:mw:req:ansi.adapter.theme]
+> `AnsiOptions::theme` is an `AnsiTheme` whose every field is optional:
+> an unset field keeps the adapter's default, so the default theme
+> changes nothing. Its roles, with their defaults, are: for each heading
+> level 1–6 a colour, bold, italic and a `━` rule under the heading
+> (level 1 `Named(6)` with a rule, level 2 `Named(5)`, the rest
+> uncoloured; all bold, none italic); inline code `fg` and `bg` (`bg`
+> `Palette(237)`); code block `fg`, `bg` (`Palette(236)`) and language
+> `label` (dim); link text `fg` and, in the `label (url)` form, `url`
+> (both uncoloured); block quote `bar` (dim) and text `fg`; mark `fg` and
+> `bg` (`Named(0)` on `Named(3)`); an alert colour per kind (note
+> `Named(4)`, tip `Named(2)`, important `Named(3)`, warning `Named(1)`,
+> caution `Named(9)`); and the table border, list bullet and thematic
+> break colours (uncoloured, uncoloured, dim). A colour that replaces a
+> dim default is drawn in that colour without dim.
+>
+> Syntax colours are set per `SyntaxRole`: keyword, string, number,
+> comment, function, type, variable, constant, builtin, operator,
+> punctuation, attribute, property, tag, meta, escape and label. A capture
+> name resolves through its dotted prefixes, as the shared capture-accent
+> policy does, to roles in order of specificity: `function.builtin`,
+> `type.builtin`, `constant.builtin` and `variable.builtin` are builtin
+> before function, type, constant or variable; `number` and `float` are
+> number before constant; `property` and `tag` come before attribute. The
+> first of those roles the theme colours wins. Otherwise the capture keeps
+> its default colour from the capture-accent policy, and a capture with
+> neither, like code no capture covers, takes the code block `fg`.
+>
+> Theme colours are quantised to the colour depth like any other, so
+> `ColorDepth::Plain` still emits no SGR, and they are opened and closed
+> under `[spec:mw:req:ansi.adapter.reset-discipline]`, block quote text
+> included: its colour is re-opened after the bar on every line.
 
 > [spec:mw:req:ansi.adapter.raw-html]
 > Raw HTML, block or inline, MUST be omitted under `RawHtml::Omit`, the

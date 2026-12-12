@@ -1,6 +1,6 @@
 import {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {Box, Text, useStdout, type TextProps} from 'ink';
-import {AnsiParser, parseToAnsi, type AnsiOptions} from './ansi';
+import {AnsiParser, parseToAnsi, type AnsiOptions, type AnsiTheme} from './ansi';
 
 export type MarkdownProps = AnsiOptions & Pick<TextProps, 'color' | 'dimColor'> & {
   onError?: (error: Error) => void;
@@ -96,7 +96,7 @@ function advance(retained: Retained, source: string, complete: boolean, options:
 // A parser is only retained by a commit-phase effect, so a render React
 // discards or repeats never leaks one; without it, complete text is parsed
 // in one shot and unfinished text through a parser released at once.
-// [spec:mw:req:bun-ink.component+1]
+// [spec:mw:req:bun-ink.component+2]
 function renderSource(current: {current: Retained | null}, source: string, complete: boolean, options: AnsiOptions): View {
   try {
     const retained = current.current;
@@ -132,15 +132,19 @@ function useColumns(): number {
   return columns;
 }
 
-// [spec:mw:req:bun-ink.component+1]
+// [spec:mw:req:bun-ink.component+2]
 // [spec:mw:req:bun-ink.cleanup]
 // [spec:mw:req:bun-ink.resize]
 export function Markdown({
-  source, stream, complete = true, width, colorDepth, hyperlinks, highlight, maxInputBytes, rawHtml, onError, color, dimColor,
+  source, stream, complete = true, width, colorDepth, hyperlinks, highlight, maxInputBytes, rawHtml, theme, onError, color, dimColor,
 }: MarkdownProps) {
   const columns = useColumns();
-  const options = useMemo(() => ({width: width ?? columns, colorDepth, hyperlinks, highlight, maxInputBytes, rawHtml}),
-    [width, columns, colorDepth, hyperlinks, highlight, maxInputBytes, rawHtml]);
+  // A theme written inline is a new object each render; only a different
+  // value may re-render retained blocks.
+  const themeKey = theme == null ? '' : JSON.stringify(theme);
+  const options = useMemo(() => ({width: width ?? columns, colorDepth, hyperlinks, highlight, maxInputBytes, rawHtml,
+    theme: themeKey ? JSON.parse(themeKey) as AnsiTheme : undefined}),
+  [width, columns, colorDepth, hyperlinks, highlight, maxInputBytes, rawHtml, themeKey]);
   const latest = useRef({options, onError});
   latest.current = {options, onError};
   const current = useRef<Session | null>(null);

@@ -2820,6 +2820,31 @@ children (
                     }
                 )
             }
+
+            {
+                id bun-ink.theme
+                title "Let callers theme the ANSI renderer's colours"
+                kind @feat
+                implements {
+                    main ([spec:mw:req:ansi.adapter.theme])
+                }
+                deps (bun-ink.ansi-bindings bun-ink.ink-component)
+                log (
+                    {
+                        at 2026-12-12T16:01:54.316995Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-12T16:01:54.609348Z
+                        author "brendan@necessary.nu"
+                        kind @decision
+                        text "Scope (2026-12-12): letta-code, at the user's request, needs its own colours for light and dark terminals. The adapter hard-codes the heading, inline-code (237), code-block (236), mark, alert and syntax colours. Add an optional AnsiTheme to AnsiOptions and the Bun API (parseToAnsi, AnsiParser, highlightToAnsi, <Markdown>); every unset field keeps today's default. Syntax roles are finer than the shared 9-accent capture policy that iced and UIKit use, so that policy stays the default palette and an ANSI-only role table overrides it when the theme colours a role. Released as @necessary/markdawn-ink 0.2.0."
+                    }
+                )
+            }
         )
         log (
             {

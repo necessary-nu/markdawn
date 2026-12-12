@@ -11,14 +11,20 @@ function reduce(blocks: Map<string, string>, events: AnsiEvent[]) {
 }
 
 describe('real Wasm ANSI bindings', () => {
-  // [spec:mw:def:bun-ink.ansi-api+2/test]
+  // [spec:mw:def:bun-ink.ansi-api+3/test]
   test('renders styles, links and validates all option values', () => {
     expect(parseToAnsi('**bold**')).toContain('\x1b[1m');
     expect(plain(parseToAnsi('[link](https://example.com)'))).toContain('link (https://example.com)');
     expect(parseToAnsi('[link](https://example.com)', {hyperlinks: true})).toContain('\x1b]8;;https://example.com');
-    for (const options of [{width: 0}, {width: -1}, {width: 1.5}, {colorDepth: 8}, {maxInputBytes: 0}, {highlight: 'yes'}, {rawHtml: 'shown'}, {surprise: true}]) {
+    for (const options of [{width: 0}, {width: -1}, {width: 1.5}, {colorDepth: 8}, {maxInputBytes: 0}, {highlight: 'yes'}, {rawHtml: 'shown'}, {surprise: true},
+      {theme: 'dark'}, {theme: {surprise: '#000000'}}, {theme: {mark: {fg: 'red'}}}, {theme: {tableBorder: '#12345'}},
+      {theme: {syntax: {nope: '#000000'}}}, {theme: {heading: {h7: {}}}}, {theme: {heading: {h1: {bold: 'yes'}}}}]) {
       expect(() => parseToAnsi('x', options as never)).toThrow();
     }
+    const document = '# x\n\n==y== `z`';
+    expect(parseToAnsi(document, {theme: null})).toBe(parseToAnsi(document));
+    expect(parseToAnsi(document, {theme: {mark: null, heading: {h1: null}, syntax: {keyword: null}}})).toBe(parseToAnsi(document));
+    expect(parseToAnsi(document, {theme: {mark: {fg: '#0A0b0C'}}, colorDepth: 24})).toContain('\x1b[38;2;10;11;12;');
     expect(parseToAnsi('x', null)).toBe(parseToAnsi('x'));
     expect(parseToAnsi('x', {colorDepth: undefined, highlight: undefined, rawHtml: undefined})).toBe(parseToAnsi('x'));
     expect(parseToAnsi('x', {rawHtml: 'omit'})).toBe(parseToAnsi('x'));
@@ -136,7 +142,7 @@ describe('real Wasm ANSI bindings', () => {
     expect(plain(parser.renderAnsi()).trim()).toBe('<Foo>');
   });
 
-  // [spec:mw:def:bun-ink.ansi-api+2/test]
+  // [spec:mw:def:bun-ink.ansi-api+3/test]
   test('colorDepth 0 removes every SGR sequence and nothing else', () => {
     const sgr = /\x1b\[[\d;:]*m/;
     const sgrs = new RegExp(sgr, 'g');
@@ -168,7 +174,7 @@ describe('real Wasm ANSI bindings', () => {
     expect(highlightToAnsi(code, 'rust', {colorDepth: 0})).toBe(highlightToAnsi(code, 'rust', {highlight: false}));
   });
 
-  // [spec:mw:def:bun-ink.ansi-api+2/test]
+  // [spec:mw:def:bun-ink.ansi-api+3/test]
   test('highlightToAnsi colours code without Markdown framing', () => {
     const code = 'fn main() {\n\tlet x = "hello";\n}';
     const plainCode = highlightToAnsi(code, 'rust', {highlight: false});

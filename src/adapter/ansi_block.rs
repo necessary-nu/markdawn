@@ -142,6 +142,7 @@ impl<R> AnsiAdapter<R> {
         Ok(())
     }
 
+    // [spec:mw:req:ansi.adapter.theme]
     fn write_heading<Ext>(
         &self,
         level: u8,
@@ -151,19 +152,22 @@ impl<R> AnsiAdapter<R> {
     where
         R: RenderAnsiCustom<Ext>,
     {
+        let theme = self.options.theme.headings[usize::from(level.clamp(1, 6)) - 1];
         let style = CellStyle {
-            fg: match level {
+            fg: theme.color.or(match level {
                 1 => Some(Color::Named(6)),
                 2 => Some(Color::Named(5)),
                 _ => None,
-            },
-            ..BOLD
+            }),
+            bold: theme.bold.unwrap_or(true),
+            italic: theme.italic.unwrap_or(false),
+            ..CellStyle::default()
         };
         let mut text = String::new();
         self.styled(style, &mut text, |text| self.write_inlines(children, text))?;
         self.write_text(&text, out);
         out.push('\n');
-        if level == 1 {
+        if theme.rule.unwrap_or(level == 1) {
             let width = self.width().unwrap_or_else(|| visible_len(&text).max(1));
             let bar_width = visible_len(&text).min(width);
             out.push_str(&self.run(style, &"━".repeat(bar_width)));
@@ -199,6 +203,7 @@ impl<R> AnsiAdapter<R> {
         out.push('\n');
     }
 
+    // [spec:mw:req:ansi.adapter.theme]
     fn write_block_quote<Ext>(
         &self,
         children: &[Node<Ext>],
@@ -207,13 +212,20 @@ impl<R> AnsiAdapter<R> {
     where
         R: RenderAnsiCustom<Ext>,
     {
-        let buf = self.indented(2, || self.block_buffer(children))?;
-        let bar = self.run(DIM, "│");
+        let quote = self.options.theme.blockquote;
+        let text = CellStyle {
+            fg: quote.fg,
+            ..CellStyle::default()
+        };
+        let buf = self.indented(2, || self.assume(text, || self.block_buffer(children)))?;
+        let buf = self.tint_lines(text, &buf);
+        let bar = self.run(self.dim_or(quote.bar), "│");
         self.write_prefixed(&buf, &format!("{bar} "), &format!("{bar} "), &bar, out);
         Ok(())
     }
 
     // [spec:mw:req:ansi.adapter.block-spacing]
+    // [spec:mw:req:ansi.adapter.theme]
     fn write_list<Ext>(
         &self,
         ordered: bool,
@@ -225,14 +237,18 @@ impl<R> AnsiAdapter<R> {
     where
         R: RenderAnsiCustom<Ext>,
     {
+        let bullet = CellStyle {
+            fg: self.options.theme.list_bullet,
+            ..CellStyle::default()
+        };
         let mut count = start.unwrap_or(1);
         for child in children {
             let mut prefix = if ordered {
-                let p = format!("  {count}. ");
+                let p = format!("  {} ", self.run(bullet, &format!("{count}.")));
                 count += 1;
                 p
             } else {
-                "  • ".to_string()
+                format!("  {} ", self.run(bullet, "•"))
             };
             if let Node::TaskItem { checked, .. } = child {
                 prefix.push_str(if *checked { "[x] " } else { "[ ] " });
@@ -281,7 +297,7 @@ impl<R> AnsiAdapter<R> {
 
     // Three-way dispatch on the first word of the info string. All three
     // forms guarantee a trailing newline plus a blank separator line.
-    // [spec:mw:req:ansi.adapter.code-block+2]
+    // [spec:mw:req:ansi.adapter.code-block+3]
     fn write_code_block(&self, info: Option<&str>, literal: &str, out: &mut String) {
         let lang = info
             .and_then(|s| s.split_whitespace().next())
@@ -344,7 +360,7 @@ impl<R> AnsiAdapter<R> {
     /// Content that is already styled — emit verbatim and guarantee a
     /// reset plus the blank separator line follow. Colourless output keeps
     /// the text and every other escape, without the SGR.
-    // [spec:mw:req:ansi.adapter.code-block+2]
+    // [spec:mw:req:ansi.adapter.code-block+3]
     // [spec:mw:req:ansi.adapter.color-depth+2]
     fn write_styled_literal(&self, literal: &str, out: &mut String) {
         if self.options.color == ColorDepth::Plain {
@@ -363,20 +379,20 @@ impl<R> AnsiAdapter<R> {
 
     /// A plain fenced block: dim language tag, then every line on a banded
     /// background.
+    // [spec:mw:req:ansi.adapter.theme]
     fn write_fenced_literal(&self, lang: Option<&str>, literal: &str, out: &mut String) {
+        let theme = self.options.theme.code_block;
         if let Some(lang) = lang {
-            self.write_text(&self.run(DIM, lang), out);
+            self.write_text(&self.run(self.dim_or(theme.label), lang), out);
             out.push('\n');
         }
         let band = CellStyle {
-            bg: Some(Color::Palette(236)),
+            bg: Some(theme.bg.unwrap_or(Color::Palette(236))),
             ..CellStyle::default()
         };
         let mut wrapped = String::new();
-        let highlighted = lang.map(|language| self.highlight_code(language, literal));
-        self.indented(2, || {
-            self.write_text(highlighted.as_deref().unwrap_or(literal), &mut wrapped)
-        });
+        let highlighted = self.highlight_code(lang, literal);
+        self.indented(2, || self.write_text(&highlighted, &mut wrapped));
         for line in wrapped.split_terminator('\n') {
             self.styled(band, out, |out| {
                 out.push_str("  ");
@@ -387,12 +403,15 @@ impl<R> AnsiAdapter<R> {
         out.push('\n');
     }
 
+    // [spec:mw:req:ansi.adapter.theme]
     fn write_thematic_break(&self, out: &mut String) {
         let width = self.width().unwrap_or(60);
-        out.push_str(&self.run(DIM, &"─".repeat(width)));
+        let rule = self.dim_or(self.options.theme.thematic_break);
+        out.push_str(&self.run(rule, &"─".repeat(width)));
         out.push_str("\n\n");
     }
 
+    // [spec:mw:req:ansi.adapter.theme]
     fn write_alert<Ext>(
         &self,
         kind: &AlertKind,
@@ -403,12 +422,13 @@ impl<R> AnsiAdapter<R> {
     where
         R: RenderAnsiCustom<Ext>,
     {
+        let theme = self.options.theme.alert;
         let (accent, default_title) = match kind {
-            AlertKind::Note => (Color::Named(4), "Note"),
-            AlertKind::Tip => (Color::Named(2), "Tip"),
-            AlertKind::Important => (Color::Named(3), "Important"),
-            AlertKind::Warning => (Color::Named(1), "Warning"),
-            AlertKind::Caution => (Color::Named(9), "Caution"),
+            AlertKind::Note => (theme.note.unwrap_or(Color::Named(4)), "Note"),
+            AlertKind::Tip => (theme.tip.unwrap_or(Color::Named(2)), "Tip"),
+            AlertKind::Important => (theme.important.unwrap_or(Color::Named(3)), "Important"),
+            AlertKind::Warning => (theme.warning.unwrap_or(Color::Named(1)), "Warning"),
+            AlertKind::Caution => (theme.caution.unwrap_or(Color::Named(9)), "Caution"),
         };
         let style = CellStyle {
             fg: Some(accent),
@@ -518,6 +538,7 @@ impl<R> AnsiAdapter<R> {
         self.custom.render_custom(payload, children, out, &walker)
     }
 
+    // [spec:mw:req:ansi.adapter.theme]
     fn write_table<Ext>(
         &self,
         alignments: &[Option<TableAlignment>],
@@ -568,21 +589,27 @@ impl<R> AnsiAdapter<R> {
             return Ok(());
         }
 
+        let border = CellStyle {
+            fg: self.options.theme.table_border,
+            ..CellStyle::default()
+        };
+        let edge = self.run(border, "│");
         let draw_border = |out: &mut String, left: char, mid: char, right: char, fill: char| {
-            out.push(left);
+            let mut line = String::from(left);
             for (i, w) in widths.iter().enumerate() {
                 for _ in 0..w + 2 {
-                    out.push(fill);
+                    line.push(fill);
                 }
                 if i + 1 < widths.len() {
-                    out.push(mid);
+                    line.push(mid);
                 }
             }
-            out.push(right);
+            line.push(right);
+            out.push_str(&self.run(border, &line));
             out.push('\n');
         };
         let draw_row = |out: &mut String, line: &[String]| {
-            out.push('│');
+            out.push_str(&edge);
             for (i, w) in widths.iter().enumerate() {
                 out.push(' ');
                 let cell = line.get(i).map(|s| s.as_str()).unwrap_or("");
@@ -596,7 +623,7 @@ impl<R> AnsiAdapter<R> {
                 out.push_str(cell);
                 out.push_str(&" ".repeat(pad - left));
                 out.push(' ');
-                out.push('│');
+                out.push_str(&edge);
             }
             out.push('\n');
         };

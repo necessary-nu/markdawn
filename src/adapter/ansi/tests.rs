@@ -345,7 +345,7 @@ fn link_emits_osc8_by_default() {
     assert!(out.contains("\x1b]8;;\x1b\\"));
 }
 
-// [spec:mw:req:ansi.adapter.code-block+2/test]
+// [spec:mw:req:ansi.adapter.code-block+3/test]
 #[test]
 fn ansi_code_block_passes_through_verbatim() {
     let block: Node<()> = Node::CodeBlock {
@@ -357,7 +357,7 @@ fn ansi_code_block_passes_through_verbatim() {
     assert!(out.contains("\x1b[31mred\x1b[0m"));
 }
 
-// [spec:mw:req:ansi.adapter.code-block+2/test]
+// [spec:mw:req:ansi.adapter.code-block+3/test]
 #[test]
 fn non_ansi_code_block_indents_with_bg() {
     let block: Node<()> = Node::CodeBlock {
@@ -418,7 +418,7 @@ fn ordered_list_uses_numeric_prefix_with_start() {
 }
 
 // [spec:mw:req:ansi.adapter.wrapping+1/test]
-// [spec:mw:def:ansi.adapter.surface+1/test]
+// [spec:mw:def:ansi.adapter.surface+2/test]
 #[test]
 fn wrap_respects_width_option() {
     let para: Node<()> = Node::Paragraph {
@@ -603,4 +603,236 @@ fn terminal_transcript_colors_follow_the_depth() {
     let basic = render_at(block, ColorDepth::Basic16);
     assert!(basic.contains("\x1b[91m"), "{basic:?}");
     assert!(!basic.contains("38;5;") && !basic.contains("38;2;"));
+}
+
+/// Markdown reaching every themed role but syntax.
+const THEMED: &str = "# One\n\n## Two\n\n### Three\n\n\
+    Text `span` ==mark== [link](https://x.dev)\n\n> quoted\n\n- item\n\n1. first\n\n\
+    | a |\n|---|\n| b |\n\n---\n\n> [!WARNING]\n> careful\n\n```rust\nfn main() {}\n```\n";
+
+const ONE: AnsiColor = AnsiColor::Rgb(1, 2, 3);
+const TWO: AnsiColor = AnsiColor::Rgb(4, 5, 6);
+
+/// A role's name, the theme edit that colours it, and the text it alone
+/// restyles, in reading order.
+type ThemeCase = (&'static str, fn(&mut AnsiTheme), String);
+
+fn theme_cases() -> Vec<ThemeCase> {
+    vec![
+        (
+            "heading colour",
+            |t| t.headings[0].color = Some(ONE),
+            "One━━━".into(),
+        ),
+        (
+            "heading attributes",
+            |t| {
+                t.headings[2].bold = Some(false);
+                t.headings[2].italic = Some(true);
+            },
+            "Three".into(),
+        ),
+        (
+            "inline code",
+            |t| {
+                t.inline_code = ColorPair {
+                    fg: Some(ONE),
+                    bg: Some(TWO),
+                }
+            },
+            "span".into(),
+        ),
+        (
+            "mark",
+            |t| {
+                t.mark = ColorPair {
+                    fg: Some(ONE),
+                    bg: Some(TWO),
+                }
+            },
+            "mark".into(),
+        ),
+        (
+            "link",
+            |t| {
+                t.link = LinkTheme {
+                    fg: Some(ONE),
+                    url: Some(TWO),
+                }
+            },
+            "linkhttps://x.dev".into(),
+        ),
+        (
+            "block quote",
+            |t| {
+                t.blockquote = QuoteTheme {
+                    bar: Some(ONE),
+                    fg: Some(TWO),
+                }
+            },
+            "│quoted".into(),
+        ),
+        ("list bullet", |t| t.list_bullet = Some(ONE), "•1.".into()),
+        (
+            "table border",
+            |t| t.table_border = Some(ONE),
+            "┌───┐││├───┤││└───┘".into(),
+        ),
+        (
+            "thematic break",
+            |t| t.thematic_break = Some(ONE),
+            "─".repeat(40),
+        ),
+        ("alert", |t| t.alert.warning = Some(ONE), "Warning│".into()),
+        (
+            "code label",
+            |t| t.code_block.label = Some(ONE),
+            "rust".into(),
+        ),
+        (
+            "code text",
+            |t| t.code_block.fg = Some(ONE),
+            "fn main() {}".into(),
+        ),
+        (
+            "code band",
+            |t| t.code_block.bg = Some(ONE),
+            "  fn main() {}".into(),
+        ),
+    ]
+}
+
+fn themed_adapter(theme: AnsiTheme, color: ColorDepth) -> AnsiAdapter {
+    AnsiAdapter::new().with_options(AnsiOptions {
+        width: Some(40),
+        hyperlinks: false,
+        color,
+        raw_html: RawHtml::Omit,
+        theme,
+    })
+}
+
+// [spec:mw:req:ansi.adapter.theme/test]
+#[cfg(feature = "terminal")]
+#[test]
+fn each_theme_role_restyles_only_its_own_text() -> Result<(), String> {
+    /// One role's render compared with the default theme's, cell by cell.
+    struct Restyled {
+        role: &'static str,
+        same_text: bool,
+        changed: String,
+        expected: String,
+    }
+
+    fn restyled() -> Vec<Restyled> {
+        let grid = |theme| {
+            let adapter = themed_adapter(theme, ColorDepth::TrueColor);
+            let out = blocks(THEMED, |node, out| adapter.write_block(node, out));
+            crate::terminal::ansi_snapshot_grid(&out.replace('\n', "\r\n"), Some(60), None).cells
+        };
+        let base = grid(AnsiTheme::default());
+        theme_cases()
+            .into_iter()
+            .map(|(role, edit, expected)| {
+                let mut theme = AnsiTheme::default();
+                edit(&mut theme);
+                let cells = grid(theme);
+                let text = |cells: &Vec<Vec<crate::terminal::Cell>>| {
+                    cells
+                        .iter()
+                        .flatten()
+                        .map(|cell| cell.ch.clone())
+                        .collect::<String>()
+                };
+                let changed = base
+                    .iter()
+                    .flatten()
+                    .zip(cells.iter().flatten())
+                    .filter(|(before, after)| before.style != after.style)
+                    .map(|(_, after)| after.ch.clone())
+                    .collect();
+                Restyled {
+                    role,
+                    same_text: text(&base) == text(&cells),
+                    changed,
+                    expected,
+                }
+            })
+            .collect()
+    }
+
+    fn assert_restyled(cases: Vec<Restyled>) -> Result<(), String> {
+        for Restyled {
+            role,
+            same_text,
+            changed,
+            expected,
+        } in cases
+        {
+            expect(same_text, &format!("{role} keeps the text"), &changed)?;
+            expect(
+                changed == expected,
+                &format!("{role} restyles {expected:?}"),
+                &changed,
+            )?;
+        }
+        Ok(())
+    }
+
+    assert_restyled(restyled())
+}
+
+// [spec:mw:req:ansi.adapter.theme/test]
+#[test]
+fn heading_rules_and_plain_output_follow_the_theme() -> Result<(), String> {
+    /// Renders whose differences are layout or the lack of any styling.
+    struct Ruled {
+        default: String,
+        rules_moved: String,
+        plain_default: String,
+        plain_themed: String,
+    }
+
+    fn ruled() -> Ruled {
+        let render = |source, theme, color| {
+            let adapter = themed_adapter(theme, color);
+            blocks(source, |node, out| adapter.write_block(node, out))
+        };
+        let headings = "# One\n\n## Two\n";
+        let mut moved = AnsiTheme::default();
+        moved.headings[0].rule = Some(false);
+        moved.headings[1].rule = Some(true);
+        let mut full = AnsiTheme::default();
+        for (_, edit, _) in theme_cases() {
+            edit(&mut full);
+        }
+        let colored =
+            |theme| strip_ansi_escapes::strip_str(render(headings, theme, ColorDepth::Ansi256));
+        Ruled {
+            default: colored(AnsiTheme::default()),
+            rules_moved: colored(moved),
+            plain_default: render(THEMED, AnsiTheme::default(), ColorDepth::Plain),
+            plain_themed: render(THEMED, full, ColorDepth::Plain),
+        }
+    }
+
+    fn assert_ruled(
+        Ruled {
+            default,
+            rules_moved,
+            plain_default,
+            plain_themed,
+        }: Ruled,
+    ) -> Result<(), String> {
+        expect_eq(&default, "One\n━━━\n\nTwo\n\n")?;
+        expect_eq(&rules_moved, "One\n\nTwo\n━━━\n\n")?;
+        expect(
+            !plain_themed.contains('\x1b'),
+            "Plain emits no SGR",
+            &plain_themed,
+        )?;
+        expect_eq(&plain_themed, &plain_default)
+    }
+
+    assert_ruled(ruled())
 }

@@ -93,8 +93,9 @@ pub use crate::adapter::vdom::{
 };
 #[cfg(feature = "ansi")]
 pub use crate::adapter::{
-    AnsiAdapter, AnsiError, AnsiOptions, AnsiSink, AnsiWalker, ColorDepth, RawHtml,
-    RenderAnsiCustom,
+    AlertTheme, AnsiAdapter, AnsiColor, AnsiError, AnsiOptions, AnsiSink, AnsiTheme, AnsiWalker,
+    CodeBlockTheme, ColorDepth, ColorPair, HeadingTheme, LinkTheme, QuoteTheme, RawHtml,
+    RenderAnsiCustom, SyntaxRole, SyntaxTheme,
 };
 #[cfg(target_os = "ios")]
 pub use crate::adapter::{

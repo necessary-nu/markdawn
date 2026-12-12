@@ -6,7 +6,7 @@ import chalk from 'chalk';
 import {Static, Text} from 'ink';
 import {cleanup, render} from 'ink-testing-library';
 import {Markdown} from './index';
-import {AnsiParser, parseToAnsi, type AnsiOptions} from './ansi';
+import {AnsiParser, availableLanguages, parseToAnsi, type AnsiOptions, type AnsiTheme} from './ansi';
 
 afterEach(() => {cleanup(); mock.restore();});
 // Ink omits blank cells at the right edge of each output row.
@@ -20,6 +20,8 @@ async function until(check: () => void) {
   }
   throw error;
 }
+// Each non-space character of `value` with its attributes; Ink pads lines with plain spaces.
+const visible = (value: string) => styledChars(value).filter(({char}) => char.trim());
 // The attributes in force for each visible character of `value`.
 function styledChars(value: string) {
   const chars: {char: string; bold: boolean; dim: boolean; fg?: string; bg?: string}[] = [];
@@ -67,7 +69,7 @@ function channel() {
   return {stream, push(value: string) {resolve!({done: false, value});}, finish() {resolve!({done: true, value: undefined});}, fail() {reject!(new Error('stream failed'));}, get starts() {return starts;}, get returns() {return returns;}};
 }
 
-// [spec:mw:req:bun-ink.component+1/test]
+// [spec:mw:req:bun-ink.component+2/test]
 // [spec:mw:req:bun-ink.resize/test]
 test('complete documents and narrow Unicode match the ANSI renderer', async () => {
   const source = '# Title\n\n> - **wide 漢字** and 👩‍💻\n\n```rust\nfn main() {}\n```\n';
@@ -77,7 +79,7 @@ test('complete documents and narrow Unicode match the ANSI renderer', async () =
   await until(() => expect(frame(ui.lastFrame())).toBe('漢\n👩‍💻'));
 });
 
-// [spec:mw:req:bun-ink.component+1/test]
+// [spec:mw:req:bun-ink.component+2/test]
 // [spec:mw:req:bun-ink.resize/test]
 test('stream updates, completion and resize retain a single iterator', async () => {
   const input = channel();
@@ -182,7 +184,7 @@ test('strict effect remount disposes each parser', async () => {
   } finally { released.mockRestore(); }
 });
 
-// [spec:mw:req:bun-ink.component+1/test]
+// [spec:mw:req:bun-ink.component+2/test]
 test('a source renders on the first commit, so Static writes it', async () => {
   const items = ['# Title\n\nSome **bold** text.', '- a\n- b'];
   const ui = render(<Static items={items}>{(item, index) => <Markdown key={index} source={item} width={40} />}</Static>);
@@ -190,7 +192,7 @@ test('a source renders on the first commit, so Static writes it', async () => {
   expect(frame(ui.frames[0])).toBe(frame(ui.lastFrame()));
 });
 
-// [spec:mw:req:bun-ink.component+1/test]
+// [spec:mw:req:bun-ink.component+2/test]
 test('growing source text is parsed incrementally until complete', async () => {
   const parts = ['# Head', 'ing\n\nSome **bo', 'ld** text\n\n- a\n', '- b\n\n```rust\nfn main() {}\n```\n'];
   const prefixes = parts.map((_, index) => parts.slice(0, index + 1).join(''));
@@ -221,7 +223,7 @@ test('growing source text is parsed incrementally until complete', async () => {
   await until(() => expect(frame(ui.lastFrame())).toBe('edited'));
 });
 
-// [spec:mw:req:bun-ink.component+1/test]
+// [spec:mw:req:bun-ink.component+2/test]
 // [spec:mw:req:ansi.adapter.reset-discipline+1/test]
 test('dimColor and color apply across every styled run', async () => {
   const level = chalk.level;
@@ -239,8 +241,8 @@ test('dimColor and color apply across every styled run', async () => {
   } finally { chalk.level = level; }
 });
 
-// [spec:mw:req:bun-ink.component+1/test]
-// [spec:mw:def:bun-ink.ansi-api+2/test]
+// [spec:mw:req:bun-ink.component+2/test]
+// [spec:mw:def:bun-ink.ansi-api+3/test]
 test('colorDepth 0 renders every source form without SGR', async () => {
   const level = chalk.level;
   chalk.level = 0;
@@ -271,7 +273,51 @@ test('colorDepth 0 renders every source form without SGR', async () => {
   } finally { chalk.level = level; }
 });
 
-// [spec:mw:req:bun-ink.component+1/test]
+// [spec:mw:req:bun-ink.component+2/test]
+// [spec:mw:def:bun-ink.ansi-api+3/test]
+test('two themes differ only where their roles do, and a mounted theme change re-renders', async () => {
+  const level = chalk.level;
+  chalk.level = 3;
+  try {
+    const fixture = '# Title\n\nText `span` ==mark== [link](https://x.dev)\n\n> quoted\n\n- item\n\n| a |\n|---|\n| b |\n\n```rust\nfn main() {}\n```\n';
+    const shared: AnsiTheme = {heading: {h1: {color: '#112233'}}, codeBlock: {bg: '#202020', label: '#303030'}, listBullet: '#404040'};
+    const dark: AnsiTheme = {...shared, inlineCode: {bg: '#1e1e1e'}, mark: {fg: '#000000', bg: '#ffd700'}, link: {fg: '#61afef'},
+      blockquote: {fg: '#abb2bf'}, tableBorder: '#5c6370', syntax: {keyword: '#c678dd'}};
+    const light: AnsiTheme = {...shared, inlineCode: {bg: '#eeeeee'}, mark: {fg: '#000000', bg: '#fff59d'}, link: {fg: '#0451a5'},
+      blockquote: {fg: '#444444'}, tableBorder: '#999999', syntax: {keyword: '#af00db'}};
+    const render24 = (theme: AnsiTheme) => parseToAnsi(fixture, {width: 40, colorDepth: 24, theme});
+    const darkChars = styledChars(render24(dark));
+    const lightChars = styledChars(render24(light));
+    expect(lightChars.map(({char}) => char).join('')).toBe(darkChars.map(({char}) => char).join(''));
+    const changed = lightChars.filter((cell, index) => {
+      const other = darkChars[index]!;
+      return cell.fg !== other.fg || cell.bg !== other.bg || cell.bold !== other.bold || cell.dim !== other.dim;
+    }).map(({char}) => char).join('');
+    const keyword = availableLanguages().includes('rust') ? 'fn' : '';
+    expect(changed).toBe(`spanmarklinkquoted┌───┐││├───┤││└───┘${keyword}`);
+    expect(render24(dark)).not.toBe(parseToAnsi(fixture, {width: 40, colorDepth: 24}));
+
+    const unfinished = (theme: AnsiTheme) => {
+      using parser = new AnsiParser({width: 40, colorDepth: 24, theme});
+      parser.pushStr(fixture);
+      return visible(parser.renderAnsi());
+    };
+    const [darkView, lightView] = [unfinished(dark), unfinished(light)];
+    const reparsed = spyOn(AnsiParser.prototype, 'pushStr');
+    const restyled = spyOn(AnsiParser.prototype, 'setOptions');
+    const ui = render(<Markdown source={fixture} complete={false} width={40} colorDepth={24} theme={dark} />);
+    await until(() => expect(visible(ui.lastFrame()!)).toEqual(darkView));
+    const pushes = reparsed.mock.calls.length;
+    ui.rerender(<Markdown source={fixture} complete={false} width={40} colorDepth={24} theme={{...dark}} />);
+    expect(restyled).not.toHaveBeenCalled();
+    ui.rerender(<Markdown source={fixture} complete={false} width={40} colorDepth={24} theme={light} />);
+    await until(() => expect(visible(ui.lastFrame()!)).toEqual(lightView));
+    expect(restyled).toHaveBeenCalledTimes(1);
+    expect(reparsed).toHaveBeenCalledTimes(pushes);
+  } finally { chalk.level = level; }
+});
+
+// [spec:mw:req:bun-ink.component+2/test]
 test('raw HTML option reaches the component', async () => {
   const ui = render(<Markdown source="Use the <Foo> component." rawHtml="literal" />);
   expect(frame(ui.lastFrame())).toBe('Use the <Foo> component.');
@@ -279,7 +325,7 @@ test('raw HTML option reaches the component', async () => {
   await until(() => expect(frame(ui.lastFrame())).toBe('Use the  component.'));
 });
 
-// [spec:mw:req:bun-ink.component+1/test]
+// [spec:mw:req:bun-ink.component+2/test]
 test('terminal hyperlinks survive Ink rendering', async () => {
   const ui = render(<Markdown source="[link](https://example.com)" hyperlinks />);
   await until(() => expect(frame(ui.lastFrame())).toBe('link'));

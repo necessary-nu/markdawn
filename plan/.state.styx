@@ -1,6 +1,6 @@
 schema_version 8
 
-last_sync_at 2026-12-12T14:06:10.7296Z
+last_sync_at 2026-12-12T16:15:47.055247Z
 
 rule_versions (
     {id adv:req:input.attribute-cap, version 0}
@@ -783,13 +783,13 @@ rule_versions (
     {id gfm:thm:inlines.code-spans.backslash-escapes-are-never-needed, version 0}
     {id gfm:thm:inlines.emphasis-and-strong-emphasis.double-asterisk-closing-cannot-fall-back-to-single-asterisk-rule, version 0}
     {id gfm:thm:leaf-blocks.html-blocks.types-1-through-5-may-contain-blank-lines, version 0}
-    {id mw:def:ansi.adapter.surface, version 1}
+    {id mw:def:ansi.adapter.surface, version 2}
     {id mw:def:ansi.style.cell-style, version 0}
     {id mw:def:ansi.style.color, version 0}
     {id mw:def:ansi.term.emulator, version 0}
     {id mw:def:ansi.term.grid, version 0}
     {id mw:def:ansi.to-html.entry, version 0}
-    {id mw:def:bun-ink.ansi-api, version 2}
+    {id mw:def:bun-ink.ansi-api, version 3}
     {id mw:def:core.error.stream-error, version 0}
     {id mw:def:core.error.taxonomy, version 0}
     {id mw:def:core.ext.inline-context, version 0}
@@ -841,11 +841,12 @@ rule_versions (
     {id mw:def:uikit.surface.render-ctx, version 0}
     {id mw:def:uikit.surface.text-renderer, version 0}
     {id mw:req:ansi.adapter.block-spacing, version 0}
-    {id mw:req:ansi.adapter.code-block, version 2}
+    {id mw:req:ansi.adapter.code-block, version 3}
     {id mw:req:ansi.adapter.color-depth, version 2}
     {id mw:req:ansi.adapter.links, version 0}
     {id mw:req:ansi.adapter.raw-html, version 0}
     {id mw:req:ansi.adapter.reset-discipline, version 1}
+    {id mw:req:ansi.adapter.theme, version 0}
     {id mw:req:ansi.adapter.wrapping, version 1}
     {id mw:req:ansi.style.css-emission, version 0}
     {id mw:req:ansi.term.auto-size, version 0}
@@ -859,7 +860,7 @@ rule_versions (
     {id mw:req:ansi.to-html.text-and-controls, version 0}
     {id mw:req:bun-ink.acceptance, version 0}
     {id mw:req:bun-ink.cleanup, version 0}
-    {id mw:req:bun-ink.component, version 1}
+    {id mw:req:bun-ink.component, version 2}
     {id mw:req:bun-ink.fallbacks, version 1}
     {id mw:req:bun-ink.grammar-loading, version 0}
     {id mw:req:bun-ink.grammar-modules, version 0}
@@ -1014,6 +1015,7 @@ derived_priorities (
     {id bun-ink.modularity-acceptance, priority 9, derived_at 2026-12-11T23:37:12.837287Z}
     {id bun-ink.modularity-contract, priority 6, derived_at 2026-12-11T23:37:12.837287Z}
     {id bun-ink.terminal-layout, priority 1, derived_at 2026-12-11T22:36:28.173948Z}
+    {id bun-ink.theme, priority 4, derived_at 2026-12-12T16:15:47.055247Z}
     {id bun-ink.wasm-package, priority 1, derived_at 2026-12-11T22:36:28.173948Z}
     {id defects.document-edit-range, priority 0, derived_at 2026-12-11T22:36:28.173948Z}
     {id deps, priority 0, derived_at 2026-12-11T22:36:28.173948Z}
@@ -1132,7 +1134,7 @@ impl_evidence (
         {impl_name main, rule mw:req:bun-ink.lifecycle}
         {impl_name main, rule mw:req:bun-ink.streaming}
     ), rule_versions_seen (
-        {id mw:def:bun-ink.ansi-api, version 2}
+        {id mw:def:bun-ink.ansi-api, version 3}
         {id mw:req:bun-ink.fallbacks, version 1}
         {id mw:req:bun-ink.lifecycle, version 0}
         {id mw:req:bun-ink.streaming, version 0}
@@ -1168,7 +1170,7 @@ impl_evidence (
         {impl_name main, rule mw:req:bun-ink.resize}
     ), rule_versions_seen (
         {id mw:req:bun-ink.cleanup, version 0}
-        {id mw:req:bun-ink.component, version 1}
+        {id mw:req:bun-ink.component, version 2}
         {id mw:req:bun-ink.resize, version 0}
     )}
     {id bun-ink.modularity-acceptance, covered_rules (
@@ -1187,6 +1189,13 @@ impl_evidence (
     ), rule_versions_seen (
         {id mw:req:ansi.adapter.wrapping, version 1}
         {id mw:req:bun-ink.overflow, version 0}
+    )}
+    {id bun-ink.theme, covered_rules (
+        mw:req:ansi.adapter.theme
+    ), covered_claims (
+        {impl_name main, rule mw:req:ansi.adapter.theme}
+    ), rule_versions_seen (
+        {id mw:req:ansi.adapter.theme, version 0}
     )}
     {id bun-ink.wasm-package, covered_rules (
         mw:req:bun-ink.package
@@ -3840,14 +3849,14 @@ impl_evidence (
         {impl_name main, rule mw:sem:ansi.term.ansi-encoding}
         {impl_name main, rule mw:sem:ansi.to-html.sgr-accumulation}
     ), rule_versions_seen (
-        {id mw:def:ansi.adapter.surface, version 1}
+        {id mw:def:ansi.adapter.surface, version 2}
         {id mw:def:ansi.style.cell-style, version 0}
         {id mw:def:ansi.style.color, version 0}
         {id mw:def:ansi.term.emulator, version 0}
         {id mw:def:ansi.term.grid, version 0}
         {id mw:def:ansi.to-html.entry, version 0}
         {id mw:req:ansi.adapter.block-spacing, version 0}
-        {id mw:req:ansi.adapter.code-block, version 2}
+        {id mw:req:ansi.adapter.code-block, version 3}
         {id mw:req:ansi.adapter.color-depth, version 2}
         {id mw:req:ansi.adapter.links, version 0}
         {id mw:req:ansi.adapter.raw-html, version 0}
