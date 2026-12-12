@@ -122,14 +122,23 @@ loading React or Ink. Standalone executable embedding is separate work.
 
 ## Ink component
 
-> [spec:mw:req:bun-ink.component]
-> `Markdown` MUST accept either a complete `source` string or an
-> `AsyncIterable<string>` as `stream`, plus render options and an optional
-> `onError` callback. These source forms are mutually exclusive. Stream chunks
-> MUST update provisional blocks using the ANSI event protocol and completion
-> MUST finalize the parser. The rendered text MUST agree with the standalone
-> ANSI API. The component MUST batch changes through React state rather than
-> write directly to stdout.
+> [spec:mw:req:bun-ink.component+1]
+> `Markdown` MUST accept either a `source` string or an
+> `AsyncIterable<string>` as `stream`, plus render options, `color` and
+> `dimColor` styling for its text, and an optional `onError` callback. These
+> source forms are mutually exclusive. A `source` MUST be rendered during the
+> render that receives it, so the first commit already carries its text: Ink
+> writes a `<Static>` child once, at that commit. `complete` (default true)
+> says whether `source` is the whole document. While it is false, text
+> appended to the previous `source` MUST be parsed incrementally rather than
+> from the start, the output is provisional, and becoming true finalizes the
+> parser. A parser kept between renders MUST be created outside render, so a
+> render React repeats or discards never owns one. Stream chunks MUST update
+> provisional blocks using the ANSI event protocol and completion MUST
+> finalize the parser. The rendered text MUST agree with the standalone ANSI
+> API. `color` and `dimColor` apply as on Ink's `<Text>` and MUST persist
+> across every styled run. The component MUST batch changes through React
+> rather than write directly to stdout.
 
 > [spec:mw:req:bun-ink.resize]
 > Without an explicit width the component MUST follow Ink's stdout columns,

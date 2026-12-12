@@ -76,7 +76,20 @@ const stream = chunks();
 app.rerender(<Markdown stream={stream} onError={error => console.error(error)} />);
 ```
 
-Pass exactly one of `source` or `stream`. `width` defaults to Ink's stdout columns
+Pass exactly one of `source` or `stream`. A `source` renders during the render
+that receives it, so it works inside `<Static>`, which writes each child once.
+For text that grows through React state, pass `complete={false}` until it is
+whole: each render then parses only what was appended to the previous `source`,
+and switching `complete` to true finalizes it.
+
+```tsx
+<Markdown source={text} complete={!streaming} dimColor />
+```
+
+`color` and `dimColor` style the whole document as on Ink's `<Text>`. Markdawn
+closes each styled run with its specific reset (`22`, `23`, `39`, `49`, ...),
+never a full `ESC[0m`, so the base style persists across bold, code and headings.
+`width` defaults to Ink's stdout columns
 (or 80 without a reported width). Supply your container's available content
 width when embedding in a narrower layout. Resize and color/highlight changes
 rerender retained content without restarting the iterator. Replacing the source
@@ -103,8 +116,9 @@ const result = parser.renderAnsi();
 ```
 
 Both APIs accept `width`, `colorDepth` (`16`, `256` or `24`, default `256`),
-`hyperlinks` (default false), `highlight` (default true), and `maxInputBytes`
-(default 1 MiB). Explicit `undefined` values use defaults. OSC 8 hyperlinks make
+`hyperlinks` (default false), `highlight` (default true), `maxInputBytes`
+(default 1 MiB) and `rawHtml` (`'omit'`, the default, or `'literal'` to show
+raw HTML such as `<Foo>` as text). Explicit `undefined` values use defaults. OSC 8 hyperlinks make
 labels clickable in supporting terminals; otherwise leave hyperlinks disabled
 to display `label (url)`. `maxInputBytes` is fixed for each parser/component source.
 
@@ -119,6 +133,17 @@ stdout. Strings and retained parsed content live in Wasm memory until disposal.
 Rendering is synchronous; batching very small stream chunks reduces repeated
 parsing and React updates. The Wasm module and compiled grammar registry are
 shared for the life of the process; disposal releases parser-owned allocations.
+
+To highlight code without Markdown (no fence label or background band):
+
+```ts
+import {highlightToAnsi} from '@necessary/markdawn-ink/ansi';
+
+highlightToAnsi('-old\n+new', 'diff', {width: 80});
+```
+
+It takes the same options and returns the code uncoloured for a language the
+build did not select. Add `diff` to `--languages` to include that grammar.
 
 Grammar loading is synchronous and automatic. To preload a language before a
 latency-sensitive render, or inspect what has loaded:
@@ -141,9 +166,9 @@ lifetime. Unselected optional embedded languages retain plain text and produce
 diagnostics; include their providers to highlight them.
 
 Images use alt text, math and diagrams retain their source, and raw HTML is
-omitted. Literal terminal controls are removed except newline and tab (expanded
-at four-column stops), including within `ansi` and `terminal` fences. Unknown or
-unselected languages preserve plain code. Terminal output does not provide the
+omitted unless `rawHtml: 'literal'`. Literal terminal controls are removed
+except newline and tab (expanded at four-column stops), including within `ansi`
+and `terminal` fences. Unknown or unselected languages preserve plain code. Terminal output does not provide the
 browser renderer's images, interactive widgets, or graphical diagrams.
 
 ## Verify and try it
