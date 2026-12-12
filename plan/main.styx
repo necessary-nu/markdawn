@@ -2835,4 +2835,19 @@ children (
             }
         )
     }
+
+    {
+        id dioxus-fork
+        title "Build the Dioxus adapter on the necessary-nu/dioxus optimisations fork"
+        kind @build
+        deps (rendering.dioxus)
+        log (
+            {
+                at 2026-12-12T02:26:47.925057Z
+                author "brendan@necessary.nu"
+                kind @status
+                text "Todo → Doing (nplan start)"
+            }
+        )
+    }
 )

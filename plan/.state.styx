@@ -1015,6 +1015,7 @@ derived_priorities (
     {id bun-ink.wasm-package, priority 1, derived_at 2026-12-11T22:36:28.173948Z}
     {id defects.document-edit-range, priority 0, derived_at 2026-12-11T22:36:28.173948Z}
     {id deps, priority 0, derived_at 2026-12-11T22:36:28.173948Z}
+    {id dioxus-fork, priority 3, derived_at 2026-12-12T02:27:31.604333Z}
 )
 
 assertions (
@@ -1065,6 +1066,7 @@ assertions (
     {id bun-ink.modularity-contract, kind @complete, author "brendan@necessary.nu", at 2026-12-11T23:37:11.433109Z}
     {id bun-ink.catalog-verification, kind @complete, author "brendan@necessary.nu", at 2026-12-12T00:22:48.891942Z}
     {id bun-ink.highlight-feature-gates, kind @complete, author "brendan@necessary.nu", at 2026-12-12T00:35:22.474056Z}
+    {id dioxus-fork, kind @doing, author "brendan@necessary.nu", at 2026-12-12T02:26:47.925057Z}
 )
 
 impl_evidence (

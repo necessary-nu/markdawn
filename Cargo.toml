@@ -37,7 +37,7 @@ license = "Apache-2.0 OR MIT"
 
 [features]
 default = ["highlight-all-languages"]
-dioxus = ["dep:dioxus", "dep:dioxus-core"]
+dioxus = ["dep:dioxus"]
 # The highlighting machinery with an empty language set. Hosts that
 # acquire grammars at runtime from plugin libraries — Swift, Android —
 # want exactly this and must not pay for parsers they never link.
@@ -84,8 +84,7 @@ ntreesitter-highlight = { git = "https://github.com/necessary-nu/ntreesitter", o
 # feature silently link every parser.
 ntreesitter-catalog = { git = "https://github.com/necessary-nu/ntreesitter", optional = true, default-features = false }
 base64 = "0.23"
-dioxus = { version = "0.7", optional = true, default-features = false, features = ["lib"] }
-dioxus-core = { version = "0.7", optional = true }
+dioxus = { git = "https://github.com/necessary-nu/dioxus", rev = "ce09655c2afba4a892d9374201448d9219869065", optional = true, default-features = false, features = ["lib"] }
 entities = "1.0"
 indexmap = "2"
 mathml-core = { git = "https://github.com/necessary-nu/mathml-rs" }
@@ -133,7 +132,7 @@ citationberg = { git = "https://github.com/typst/citationberg", rev = "06a591e2f
 wayland-scanner = { git = "https://github.com/Smithay/wayland-rs", rev = "d07c4f91f28b42e5a485823ffd9d8d5a210b1053" }
 
 [dev-dependencies]
-dioxus-ssr = "0.7"
+dioxus-ssr = { git = "https://github.com/necessary-nu/dioxus", rev = "ce09655c2afba4a892d9374201448d9219869065" }
 serde_json = "1"
 
 [[example]]
