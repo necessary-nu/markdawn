@@ -7,11 +7,11 @@ permissions:
 jobs:
   acceptance:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        languages: [default, none, rust, 'html,javascript']
+        languages: [default, none, rust, 'html,javascript', all]
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -31,6 +31,7 @@ jobs:
         env:
           CC_wasm32_unknown_unknown: clang
           AR_wasm32_unknown_unknown: llvm-ar
+          CARGO_BUILD_JOBS: ${{ matrix.languages == 'all' && '1' || '2' }}
         run: |
           if [ "${{ matrix.languages }}" = default ]; then
             bun run --cwd packages/markdawn-ink verify

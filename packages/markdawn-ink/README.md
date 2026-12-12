@@ -34,6 +34,7 @@ all grammars. Selected injection dependencies load with their parent language:
 ```sh
 bun run --cwd packages/markdawn-ink build --languages=rust,json
 bun run --cwd packages/markdawn-ink build --languages=html,javascript
+bun run --cwd packages/markdawn-ink build --languages=all
 bun run --cwd packages/markdawn-ink build --languages=none
 bun run --cwd packages/markdawn-ink build --dev
 ```
@@ -42,6 +43,11 @@ bun run --cwd packages/markdawn-ink build --dev
 `wasm/build-info.json` records the selection and binding version;
 `wasm/grammars/manifest.json` records provider identities, aliases and injections.
 Rebuilding with a smaller selection removes obsolete grammar files.
+`--languages=all` explicitly includes every language in the pinned ntreesitter
+catalog, with each grammar still a separate module loaded on demand.
+Building the full catalog is expensive: compiling Vim's generated parser with
+LLVM 22 used about 14 GB of memory locally. Select only the languages you need
+to reduce build time, compiler memory and package size.
 No language catalog or Wasm download occurs at
 runtime. All assets resolve relative to the installed package, independent of
 working directory. Bundlers must preserve the adjacent `wasm/` directory.
@@ -144,6 +150,7 @@ browser renderer's images, interactive widgets, or graphical diagrams.
 
 ```sh
 bun run --cwd packages/markdawn-ink verify
+bun run --cwd packages/markdawn-ink verify --languages=all
 bun run --cwd packages/markdawn-ink example
 ```
 
@@ -157,7 +164,10 @@ remains allowed. No Wasm or Ink implementation is mocked.
 The example displays complete and streamed documents; Ctrl-C exits. CI runs the
 same verification command for the default grammars, `--languages=none`,
 `--languages=rust`, and `--languages=html,javascript` for embedded-language
-highlighting. The checks cover demand loading, aliases, cache reuse, late
+highlighting, plus `--languages=all` for the full catalog. Every selected language
+is exercised with an upstream source fixture, both in isolation and with all
+selected grammars registered together. The checks cover demand loading, aliases,
+cache reuse, late
 registration and recovery from missing or corrupt module files.
 Use `verify --dev` for faster local iteration. Unit and
 integration checks can be rerun after a build with `bun test` in this directory.

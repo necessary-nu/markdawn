@@ -79,11 +79,22 @@ impl<R> AnsiAdapter<R> {
                 .last()
                 .and_then(|&rank| capture_accent(&spans[rank].capture));
             if let Some(accent) = accent {
-                out.push_str("\x1b[");
-                out.push_str(&self.sgr_color(accent_color(accent), false));
-                out.push('m');
-                out.push_str(&source[*start..end]);
-                out.push_str("\x1b[39m");
+                // A reset after the final newline creates a phantom code-block
+                // line. Keep newlines outside each span's color sequence.
+                for line in source[*start..end].split_inclusive('\n') {
+                    let text = line
+                        .strip_suffix("\r\n")
+                        .or_else(|| line.strip_suffix('\n'))
+                        .unwrap_or(line);
+                    if !text.is_empty() {
+                        out.push_str("\x1b[");
+                        out.push_str(&self.sgr_color(accent_color(accent), false));
+                        out.push('m');
+                        out.push_str(text);
+                        out.push_str("\x1b[39m");
+                    }
+                    out.push_str(&line[text.len()..]);
+                }
             } else {
                 out.push_str(&source[*start..end]);
             }
@@ -191,6 +202,27 @@ mod tests {
                 }
                 ColorDepth::TrueColor => assert!(output.contains("38;2;")),
             }
+        }
+    }
+
+    // [spec:mw:req:bun-ink.highlighting/test]
+    #[test]
+    fn highlighted_trailing_newlines_preserve_line_count() {
+        let highlighted = AnsiAdapter::new().with_highlighter(Provider);
+        let plain = AnsiAdapter::new();
+        for source in ["fn xx\n\n", "fn x\r\n\n"] {
+            let block: crate::Node<()> = crate::Node::CodeBlock {
+                info: Some("test".into()),
+                literal: source.into(),
+                source: Default::default(),
+            };
+            let actual = highlighted.render_node(&block).unwrap();
+            let expected = plain.render_node(&block).unwrap();
+            assert_ne!(actual, expected);
+            assert_eq!(
+                strip_ansi_escapes::strip_str(actual),
+                strip_ansi_escapes::strip_str(expected)
+            );
         }
     }
 }

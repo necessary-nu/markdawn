@@ -2715,6 +2715,64 @@ children (
                     }
                 )
             }
+
+            {
+                id bun-ink.catalog-verification
+                title "Build and exercise every Bun grammar module"
+                kind @test
+                deps (bun-ink.modularity-acceptance)
+                sealed true
+                log (
+                    {
+                        at 2026-12-11T23:54:47.593965Z
+                        author "brendan@necessary.nu"
+                        kind @decision
+                        text "The operator requested verification with every catalog language enabled. Extend acceptance to the complete ntreesitter catalog: build every provider, load all providers together and independently, render representative source, preserve source text and diagnostics, and add an all-language CI configuration. Fix incompatibilities revealed by this coverage. This is authorized follow-up to the modularity implementation; no priority pin is needed."
+                    }
+
+                    {
+                        at 2026-12-11T23:54:47.654885Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-12T00:08:21.099274Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "The full-catalog build exposed missing PostScript imports (isalpha, isupper, isxdigit, tolower, isspace). Added crate-local linker exports for ntreesitter's C character functions in markdawn-wasm-bindgen/build.rs, rather than global RUSTFLAGS that also affect dependency cdylibs. The core build now succeeds; full provider compilation and fixture verification are continuing. A daemon restart interrupted the first compilation at PHP; completed grammar artifacts were recovered from Cargo's cache."
+                    }
+
+                    {
+                        at 2026-12-12T00:18:18.766345Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "All 104 providers compile after the C export fix. Both fixture modes reached Zsh and found an extra trailing code-block line caused by color resets after a final newline; every earlier language passed loading, highlighting, aliases and source comparison. ANSI highlighting now keeps line endings outside color sequences, with a native LF/CRLF regression test passing. Rerunning the complete release verification after this fix."
+                    }
+
+                    {
+                        at 2026-12-12T00:21:52.35919Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "Release verification with --languages=all passed: all 104 catalog providers compiled as separate side modules; 104 upstream fixtures passed in fresh Bun processes and again in one shared registry with every provider preloaded. All 25 Bun/Ink/package tests passed (1,109 assertions), with network access blocked in fixture children. Added all-language CI and documented measured Vim compiler memory usage (~14 GB). The all-language package contains 105 Wasm files (one core plus 104 providers)."
+                    }
+
+                    {
+                        at 2026-12-12T00:22:48.756889Z
+                        author "brendan@necessary.nu"
+                        kind @note
+                        text "Configured repository checks are green: Rust formatting, full clippy, workspace nextest, default/dev Wasm rebuild, 25 Bun tests, and TypeScript typechecking. Created necessary-markdawn-ink-all-0.1.0.tgz from the verified all-language release: 119 files, including 105 Wasm files, 16,693,156 compressed bytes. The two discovered bugs (PostScript host imports and highlighted trailing newlines) are fixed and covered by the catalog suite and a focused native newline regression."
+                    }
+
+                    {
+                        at 2026-12-12T00:22:48.891942Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Doing → Done (nplan complete)"
+                    }
+                )
+            }
         )
         log (
             {

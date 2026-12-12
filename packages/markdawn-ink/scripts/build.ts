@@ -46,7 +46,8 @@ function compilerEnvironment(languages: string[]) {
 export async function build(args = process.argv.slice(2)) {
   for (const arg of args) if (arg !== '--dev' && !arg.startsWith('--languages=')) throw new Error(`Unknown build option: ${arg}`);
   const selection = args.find(arg => arg.startsWith('--languages='))?.slice('--languages='.length);
-  const languages = selection === 'none' ? [] : selection === undefined ? defaults : [...new Set(selection.split(','))];
+  const languages = selection === 'all' ? await catalogLanguages()
+    : selection === 'none' ? [] : selection === undefined ? defaults : [...new Set(selection.split(','))];
   const catalog = languages.every(language => defaults.includes(language)) ? defaults : await catalogLanguages();
   for (const language of languages) if (!/^[a-z0-9][a-z0-9-]*$/.test(language) || !catalog.includes(language)) throw new Error(`Unsupported grammar: ${language}`);
   const env = compilerEnvironment(['runtime']);
@@ -54,7 +55,7 @@ export async function build(args = process.argv.slice(2)) {
   const command = ['wasm-pack', 'build', resolve(repository, 'crates/markdawn-wasm-bindgen'), '--target', 'nodejs',
     args.includes('--dev') ? '--dev' : '--release', '--no-opt', '--out-dir', wasm, '--no-default-features'];
   command.push('--features', 'dynamic-grammars');
-  await run(command, {...env, RUSTFLAGS: `${env.RUSTFLAGS ?? ''} -C link-arg=--export-table -C link-arg=--growable-table -C link-arg=--export=__stack_pointer`});
+  await run(command, env);
   const gluePath = resolve(wasm, 'markdawn_wasm_bindgen.js');
   const glue = await Bun.file(gluePath).text();
   if (!glue.includes('const wasm = new WebAssembly.Instance(')) throw new Error('Unsupported wasm-bindgen Node glue');
@@ -69,7 +70,7 @@ export async function build(args = process.argv.slice(2)) {
   const version = lock.match(/\[\[package\]\]\nname = "wasm-bindgen"\nversion = "([^"]+)"/)?.[1];
   if (!version) throw new Error('Cargo.lock does not identify wasm-bindgen');
   await Bun.write(resolve(wasm, 'build-info.json'), JSON.stringify({languages, wasmBindgen: version,
-    profile: args.includes('--dev') ? 'dev' : 'release'}, null, 2) + '\n');
+    selection: selection ?? 'default', profile: args.includes('--dev') ? 'dev' : 'release'}, null, 2) + '\n');
   await rm(resolve(packageRoot, 'dist'), {recursive: true, force: true});
   await mkdir(resolve(packageRoot, 'dist'), {recursive: true});
   const result = await Bun.build({entrypoints: [resolve(packageRoot, 'src/index.tsx'), resolve(packageRoot, 'src/ansi.ts')],

@@ -1002,6 +1002,7 @@ rule_versions (
 derived_priorities (
     {id bun-ink.acceptance, priority 3, derived_at 2026-12-11T22:36:28.173948Z}
     {id bun-ink.ansi-bindings, priority 1, derived_at 2026-12-11T22:36:28.173948Z}
+    {id bun-ink.catalog-verification, priority 9, derived_at 2026-12-12T00:23:58.402528Z}
     {id bun-ink.contract, priority 0, derived_at 2026-12-11T22:36:28.173948Z}
     {id bun-ink.grammar-loading, priority 8, derived_at 2026-12-11T23:37:12.837287Z}
     {id bun-ink.grammar-modules, priority 7, derived_at 2026-12-11T23:37:12.837287Z}
@@ -1061,6 +1062,7 @@ assertions (
     {id deps, kind @doing, author "brendan@necessary.nu", at 2026-11-02T23:41:11.610226Z}
     {id bun-ink.contract, kind @complete, author "brendan@necessary.nu", at 2026-12-11T22:46:14.649678Z}
     {id bun-ink.modularity-contract, kind @complete, author "brendan@necessary.nu", at 2026-12-11T23:37:11.433109Z}
+    {id bun-ink.catalog-verification, kind @complete, author "brendan@necessary.nu", at 2026-12-12T00:22:48.891942Z}
 )
 
 impl_evidence (
