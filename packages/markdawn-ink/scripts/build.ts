@@ -79,6 +79,9 @@ export async function build(args = process.argv.slice(2)) {
     args.includes('--dev') ? '--dev' : '--release', '--no-opt', '--out-dir', wasm, '--no-default-features'];
   command.push('--features', 'dynamic-grammars');
   await run(command, env);
+  // wasm-pack ignores its whole output directory, which makes npm pack drop
+  // every Wasm file; this package's own .gitignore already keeps it out of git.
+  await rm(resolve(wasm, '.gitignore'), {force: true});
   const gluePath = resolve(wasm, 'markdawn_wasm_bindgen.js');
   const glue = await Bun.file(gluePath).text();
   // `wasm` must be the instance's exports: 0.2.108 binds it directly, 0.2.130 by way of `wasmInstance`.

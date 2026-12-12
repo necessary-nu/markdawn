@@ -53,11 +53,14 @@ runtime. All assets resolve relative to the installed package, independent of
 working directory. Bundlers must preserve the adjacent `wasm/` directory.
 Standalone `bun build --compile` embedding is not supported by this package.
 
-To create a local distributable, run `bun pm pack` in this directory (its prepack
-step builds the release artifacts). Add the resulting `.tgz` to your Bun app
-with `bun add /absolute/path/to/necessary-markdawn-ink-0.1.0.tgz`. Install Ink 8
-and React 19.3 in that app when using the component; they are optional peers so
-ANSI-only consumers need not install them.
+Releases, built with every catalog grammar, are published to the `@necessary`
+registry: with `@necessary:registry=https://pkg.necessary.nu/npm/` in the app's
+`.npmrc`, run `bun add @necessary/markdawn-ink`. To create a local
+distributable instead, run `bun pm pack` or `npm pack` in this directory (the
+prepack step builds the release artifacts) and add the resulting `.tgz` to your
+Bun app with `bun add /absolute/path/to/necessary-markdawn-ink-<version>.tgz`.
+Install Ink 8 and React 19.3 in that app when using the component; they are
+optional peers so ANSI-only consumers need not install them.
 
 ## Ink
 
