@@ -1,6 +1,8 @@
 import {existsSync} from 'node:fs';
-import {mkdir, rm} from 'node:fs/promises';
+import {mkdir, readdir, rm} from 'node:fs/promises';
+import {homedir} from 'node:os';
 import {dirname, resolve} from 'node:path';
+import type {BunPlugin} from 'bun';
 import {buildGrammars} from './grammars';
 
 const packageRoot = resolve(import.meta.dir, '..');
@@ -42,7 +44,28 @@ function compilerEnvironment(languages: string[]) {
   return env;
 }
 
-// [spec:mw:req:bun-ink.package]
+// The glue finds its Wasm through `__dirname`, which bundling would fix to
+// this checkout's wasm/, so dist imports the glue where it is installed.
+const externalGlue: BunPlugin = {
+  name: 'external-wasm-glue',
+  setup(builder) {
+    builder.onResolve({filter: /^\.\.\/wasm\/markdawn_wasm_bindgen\.js$/}, ({path}) => ({path, external: true}));
+  },
+};
+
+// [spec:mw:req:bun-ink.package+1]
+async function assertRelocatable(dist: string) {
+  const roots = [repository, homedir()];
+  for (const name of await readdir(dist)) {
+    const text = await Bun.file(resolve(dist, name)).text();
+    const root = roots.find(root => text.includes(root));
+    if (root) throw new Error(`dist/${name} embeds the build path ${root}`);
+    if (/\b(__dirname|__filename)\s*=\s*["'`]/.test(text)) throw new Error(`dist/${name} fixes __dirname at build time`);
+    if (text.includes('__wbindgen_malloc')) throw new Error(`dist/${name} bundles the wasm-bindgen glue`);
+  }
+}
+
+// [spec:mw:req:bun-ink.package+1]
 export async function build(args = process.argv.slice(2)) {
   for (const arg of args) if (arg !== '--dev' && !arg.startsWith('--languages=')) throw new Error(`Unknown build option: ${arg}`);
   const selection = args.find(arg => arg.startsWith('--languages='))?.slice('--languages='.length);
@@ -79,9 +102,10 @@ export async function build(args = process.argv.slice(2)) {
   await mkdir(resolve(packageRoot, 'dist'), {recursive: true});
   const result = await Bun.build({entrypoints: [resolve(packageRoot, 'src/index.tsx'), resolve(packageRoot, 'src/ansi.ts')],
     outdir: resolve(packageRoot, 'dist'), target: 'bun', format: 'esm', splitting: true, packages: 'external',
-    external: ['../wasm/markdawn_wasm_bindgen.js']});
+    plugins: [externalGlue]});
   if (!result.success) throw new AggregateError(result.logs, 'JavaScript build failed');
   await run([process.execPath, 'x', '--no-install', 'tsc', '--project', 'tsconfig.build.json'], env);
+  await assertRelocatable(resolve(packageRoot, 'dist'));
 }
 
 if (import.meta.main) await build();

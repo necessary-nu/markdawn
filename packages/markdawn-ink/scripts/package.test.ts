@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {mkdtemp, mkdir, rm, symlink} from 'node:fs/promises';
+import {mkdtemp, mkdir, rename, rm, symlink} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve} from 'node:path';
 
@@ -11,7 +11,7 @@ async function run(command: string[], cwd: string) {
   return stdout;
 }
 
-// [spec:mw:req:bun-ink.package/test]
+// [spec:mw:req:bun-ink.package+1/test]
 // [spec:mw:req:bun-ink.grammar-loading/test]
 // [spec:mw:req:bun-ink.modularity-acceptance/test]
 test('packed exports load outside the checkout with real Wasm', async () => {
@@ -30,6 +30,10 @@ test('packed exports load outside the checkout with real Wasm', async () => {
     expect(listing).toContain('package/wasm/markdawn_wasm_bindgen_bg.wasm');
     expect(listing).not.toContain('.test.');
     await run(['tar', '-xzf', archive, '-C', installed, '--strip-components=1'], temporary);
+    const builder = resolve(packageRoot, '../..');
+    for (const name of listing.split('\n').filter(name => /^package\/dist\/.*\.js$/.test(name))) {
+      expect(await Bun.file(resolve(installed, name.slice('package/'.length))).text()).not.toContain(builder);
+    }
     const ansiConsumer = resolve(fixture, 'ansi.mjs');
     await Bun.write(ansiConsumer, `
       const localFetch = globalThis.fetch;
@@ -81,6 +85,20 @@ test('packed exports load outside the checkout with real Wasm', async () => {
     expect(await run([process.execPath, '--no-install', ansiConsumer], elsewhere)).toContain('ansi okay');
     for (const name of ['react', 'ink', '@types']) {
       await symlink(resolve(packageRoot, 'node_modules', name), resolve(fixture, 'node_modules', name), 'dir');
+    }
+    // Only the installed copy may serve the core Wasm: without it, both
+    // entries fail to load even though this checkout still has one.
+    const core = resolve(installed, 'wasm/markdawn_wasm_bindgen_bg.wasm');
+    const hidden = core + '.hidden';
+    await rename(core, hidden);
+    try {
+      for (const entry of ['@necessary/markdawn-ink/ansi', '@necessary/markdawn-ink']) {
+        const probe = resolve(fixture, 'probe.mjs');
+        await Bun.write(probe, `await import(${JSON.stringify(entry)});`);
+        await expect(run([process.execPath, '--no-install', probe], elsewhere)).rejects.toThrow('node_modules/@necessary/markdawn-ink/wasm/markdawn_wasm_bindgen_bg.wasm');
+      }
+    } finally {
+      await rename(hidden, core);
     }
     const inkConsumer = resolve(fixture, 'ink.mjs');
     await Bun.write(inkConsumer, `

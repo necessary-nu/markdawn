@@ -8,12 +8,15 @@ loading React or Ink. Standalone executable embedding is separate work.
 
 ## Package
 
-> [spec:mw:req:bun-ink.package]
+> [spec:mw:req:bun-ink.package+1]
 > A documented build MUST produce a package containing matched Wasm, JavaScript
 > glue and TypeScript declarations. Both exports MUST load under the supported
 > Bun version from any working directory, without a browser or network access
-> at runtime. Generated bindings MUST be built with the wasm-bindgen version
-> selected by Cargo.lock. Generated output MUST be excluded from source coverage.
+> at runtime. They MUST load the Wasm installed with the package, located
+> relative to it at runtime: packaged JavaScript MUST NOT embed a path from the
+> build machine, and the build MUST fail when it does. Generated bindings MUST
+> be built with the wasm-bindgen version selected by Cargo.lock. Generated
+> output MUST be excluded from source coverage.
 
 ## ANSI API
 
