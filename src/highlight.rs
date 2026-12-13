@@ -329,7 +329,10 @@ pub use provider::{DynamicHighlighter, Highlighter};
 #[cfg(any(
     test,
     feature = "ansi",
-    all(feature = "highlight", any(feature = "iced", target_os = "ios"))
+    all(
+        feature = "highlight",
+        any(feature = "dioxus-ink", feature = "iced", target_os = "ios")
+    )
 ))]
 pub(crate) enum SyntaxAccent {
     /// Keywords, imports, storage classes, control flow.
@@ -360,7 +363,10 @@ pub(crate) enum SyntaxAccent {
 #[cfg(any(
     test,
     feature = "ansi",
-    all(feature = "highlight", any(feature = "iced", target_os = "ios"))
+    all(
+        feature = "highlight",
+        any(feature = "dioxus-ink", feature = "iced", target_os = "ios")
+    )
 ))]
 pub(crate) fn capture_accent(capture: &str) -> Option<SyntaxAccent> {
     let mut name = capture;
@@ -379,7 +385,10 @@ pub(crate) fn capture_accent(capture: &str) -> Option<SyntaxAccent> {
 #[cfg(any(
     test,
     feature = "ansi",
-    all(feature = "highlight", any(feature = "iced", target_os = "ios"))
+    all(
+        feature = "highlight",
+        any(feature = "dioxus-ink", feature = "iced", target_os = "ios")
+    )
 ))]
 fn exact_capture_accent(capture: &str) -> Option<SyntaxAccent> {
     let accent = match capture {

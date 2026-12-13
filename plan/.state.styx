@@ -1021,6 +1021,7 @@ derived_priorities (
     {id deps, priority 0, derived_at 2026-12-11T22:36:28.173948Z}
     {id dioxus-fork, priority 3, derived_at 2026-12-12T02:27:31.604333Z}
     {id git-revs, priority 0, derived_at 2026-12-12T09:53:39.052804Z}
+    {id rendering.dioxus-ink, priority 0, derived_at 2026-12-13T19:34:08.269218Z}
 )
 
 assertions (
@@ -1073,6 +1074,7 @@ assertions (
     {id ntreesitter.retire-arborium, kind @complete, author "brendan@necessary.nu", at 2026-07-31T11:58:49.09821Z}
     {id ntreesitter.spec, kind @complete, author "brendan@necessary.nu", at 2026-07-30T17:27:00.400868Z}
     {id ntreesitter.swift-loader, kind @complete, author "brendan@necessary.nu", at 2026-07-31T11:57:14.661514Z}
+    {id rendering.dioxus-ink, kind @complete, author "brendan@necessary.nu", at 2026-12-13T19:32:39.766405Z}
 )
 
 impl_evidence (

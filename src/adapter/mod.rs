@@ -2,6 +2,8 @@
 pub mod ansi;
 #[cfg(feature = "dioxus")]
 pub mod dioxus;
+#[cfg(feature = "dioxus-ink")]
+pub mod dioxus_ink;
 pub(crate) mod escape;
 pub mod html;
 #[cfg(feature = "iced")]

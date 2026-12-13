@@ -1,0 +1,418 @@
+use std::io;
+
+use dioxus_ink::prelude::*;
+
+use super::{
+    InkOptions, InkRenderer, InkTheme, Markdown, RenderInkCustom, render_markdown, render_node,
+};
+use crate::ext::{CodeBlockRewrite, CodeBlockRewriter};
+use crate::node::{Node, SourceSpan};
+
+fn render_plain(source: &str, options: InkOptions, columns: usize) -> String {
+    let source = source.to_owned();
+    let mut dom = VirtualDom::new_with_props(
+        |(source, options): (String, InkOptions)| render_markdown(&source, options),
+        (source, options),
+    );
+    let mut tree = TerminalTree::default();
+    dom.rebuild(&mut tree);
+    tree.layout(columns, usize::MAX).plain()
+}
+
+fn render_frame(source: &str, options: InkOptions, columns: usize) -> dioxus_ink::Frame {
+    let source = source.to_owned();
+    let mut dom = VirtualDom::new_with_props(
+        |(source, options): (String, InkOptions)| render_markdown(&source, options),
+        (source, options),
+    );
+    let mut tree = TerminalTree::default();
+    dom.rebuild(&mut tree);
+    tree.layout(columns, usize::MAX)
+}
+
+#[test]
+fn headings_and_paragraphs_reflow_as_native_boxes() {
+    let md = "# Title\n\n## Subtitle\n\n### Third\n\nA short paragraph that wraps cleanly.";
+    let wide = render_plain(md, InkOptions::all(), 40);
+    let narrow = render_plain(md, InkOptions::all(), 18);
+
+    assert!(wide.contains("Title"));
+    assert!(
+        wide.contains("━"),
+        "H1 should draw a bold bottom border:\n{wide}"
+    );
+    assert!(wide.contains("Subtitle"));
+    assert!(
+        wide.contains("─"),
+        "H2 should draw a single bottom border:\n{wide}"
+    );
+    assert!(wide.contains("Third"));
+    assert!(wide.contains("A short paragraph that wraps cleanly."));
+    assert!(
+        narrow.lines().count() > wide.lines().count(),
+        "narrow container should wrap into more lines:\nwide:\n{wide}\nnarrow:\n{narrow}"
+    );
+}
+
+#[test]
+fn inline_formatting_preserves_styles_and_text() {
+    let md = "*em* **strong** ~~gone~~ ==mark== `code` $a+b$ ![logo](a.png) line1  \nline2";
+    let frame = render_frame(md, InkOptions::all(), 80);
+    let plain = frame.plain();
+
+    for expected in [
+        "em",
+        "strong",
+        "gone",
+        "mark",
+        "code",
+        "$a+b$",
+        "[img: logo]",
+        "line1",
+        "line2",
+    ] {
+        assert!(
+            plain.contains(expected),
+            "missing {expected:?} in:\n{plain}"
+        );
+    }
+
+    let first_row = &frame.rows[0];
+    let has_italic = first_row.iter().any(|c| c.style.italic && c.symbol == "e");
+    let has_bold = first_row.iter().any(|c| c.style.bold && c.symbol == "s");
+    let has_strike = first_row
+        .iter()
+        .any(|c| c.style.strikethrough && c.symbol == "g");
+    assert!(has_italic, "expected italic cell for *em*");
+    assert!(has_bold, "expected bold cell for **strong**");
+    assert!(has_strike, "expected strikethrough cell for ~~gone~~");
+
+    let scripts: Node<()> = Node::Paragraph {
+        children: vec![
+            Node::Text {
+                text: "H".into(),
+                source: SourceSpan::default(),
+            },
+            Node::Subscript {
+                children: vec![Node::Text {
+                    text: "2".into(),
+                    source: SourceSpan::default(),
+                }],
+                source: SourceSpan::default(),
+            },
+            Node::Text {
+                text: "O x".into(),
+                source: SourceSpan::default(),
+            },
+            Node::Superscript {
+                children: vec![Node::Text {
+                    text: "2".into(),
+                    source: SourceSpan::default(),
+                }],
+                source: SourceSpan::default(),
+            },
+        ],
+        source: SourceSpan::default(),
+    };
+    let mut dom = VirtualDom::new_with_props(|node: Node<()>| render_node(&node, &()), scripts);
+    let mut tree = TerminalTree::default();
+    dom.rebuild(&mut tree);
+    assert_eq!(tree.layout(40, usize::MAX).plain(), "H_{2}O x^{2}");
+}
+
+#[test]
+fn links_emit_osc8_and_block_unsafe_schemes() {
+    let md = "[Docs](https://example.com) and [Bad](javascript:alert(1))";
+
+    let linked = render_frame(
+        md,
+        InkOptions {
+            hyperlinks: true,
+            ..InkOptions::all()
+        },
+        80,
+    );
+    let rendered_ansi = linked.lines(true).join("\n");
+    assert!(
+        rendered_ansi.contains("\x1b]8;;https://example.com\x1b\\"),
+        "safe link should emit OSC 8:\n{rendered_ansi:?}"
+    );
+    assert!(
+        !rendered_ansi.contains("javascript:"),
+        "unsafe scheme must never appear in OSC 8:\n{rendered_ansi:?}"
+    );
+    assert!(linked.plain().contains("Docs"));
+    assert!(linked.plain().contains("Bad"));
+
+    let plain_links = render_plain(
+        md,
+        InkOptions {
+            hyperlinks: false,
+            ..InkOptions::all()
+        },
+        80,
+    );
+    assert!(plain_links.contains("Docs (https://example.com)"));
+    assert!(!plain_links.contains("javascript:"));
+}
+
+#[test]
+fn blockquotes_and_alerts_draw_vertical_accent_bars() {
+    let md = "> Quoted line\n>\n> > Nested quote\n\n> [!TIP]\n> Helpful hint.\n\n> [!WARNING] Heads up\n> Care required.";
+    let out = render_plain(md, InkOptions::all(), 50);
+
+    assert!(out.contains("│ Quoted line"), "missing quote bar:\n{out}");
+    assert!(
+        out.contains("│ Nested quote"),
+        "missing nested quote:\n{out}"
+    );
+    assert!(out.contains("Tip"), "missing default alert title:\n{out}");
+    assert!(out.contains("Helpful hint."), "missing alert body:\n{out}");
+    assert!(
+        out.contains("Heads up"),
+        "missing custom alert title:\n{out}"
+    );
+    assert!(
+        out.contains("┃"),
+        "alerts should use bold vertical bar:\n{out}"
+    );
+}
+
+#[test]
+fn lists_ordered_unordered_nested_and_tasks() {
+    let md = "- alpha\n  - nested\n- beta\n\n5. five\n6. six\n\n- [x] done\n- [ ] todo";
+    let out = render_plain(md, InkOptions::all(), 50);
+
+    assert!(out.contains("• alpha"), "missing unordered bullet:\n{out}");
+    assert!(out.contains("◦ nested"), "missing nested bullet:\n{out}");
+    assert!(out.contains("5. five"), "missing ordered start=5:\n{out}");
+    assert!(out.contains("6. six"), "missing ordered item 6:\n{out}");
+    assert!(out.contains("[x] done"), "missing checked task:\n{out}");
+    assert!(out.contains("[ ] todo"), "missing unchecked task:\n{out}");
+}
+
+#[test]
+fn tables_render_bordered_columns_with_alignment() {
+    let md = "| Item | Qty | Note |\n| :--- | :---: | ---: |\n| Apple | 2 | Fresh |\n| Pear | 10 | Sweet |";
+    let frame = render_frame(md, InkOptions::all(), 60);
+    let out = frame.plain();
+
+    assert!(out.contains("┌"), "table should have outer border:\n{out}");
+    assert!(out.contains("Item"));
+    assert!(out.contains("Apple"));
+    assert!(out.contains("Sweet"));
+
+    let has_bold_header = frame
+        .rows
+        .iter()
+        .flatten()
+        .any(|c| c.style.bold && c.symbol == "I");
+    assert!(has_bold_header, "expected bold header cells");
+}
+
+#[test]
+fn code_block_rewriter_and_syntax_highlighting() {
+    struct RewriteRust;
+    impl CodeBlockRewriter for RewriteRust {
+        fn rewrite(&self, info: Option<&str>, literal: &str) -> Option<CodeBlockRewrite> {
+            (info == Some("pseudo")).then(|| CodeBlockRewrite {
+                info: Some("rust".into()),
+                literal: literal.replace("func ", "fn "),
+            })
+        }
+    }
+
+    let md = "```pseudo\nfunc main() {}\n```";
+    let rendered = {
+        let mut dom = VirtualDom::new_with_props(
+            |source: String| {
+                InkRenderer::default()
+                    .with_options(InkOptions::all())
+                    .with_code_block_rewriter(RewriteRust)
+                    .render(&source)
+            },
+            md.to_owned(),
+        );
+        let mut tree = TerminalTree::default();
+        dom.rebuild(&mut tree);
+        tree.layout(50, usize::MAX).plain()
+    };
+
+    assert!(
+        rendered.contains("rust"),
+        "rewriter should update language label:\n{rendered}"
+    );
+    assert!(
+        rendered.contains("fn main() {}"),
+        "rewriter should transform body:\n{rendered}"
+    );
+    assert!(
+        rendered.contains("╭"),
+        "code block should have rounded border:\n{rendered}"
+    );
+
+    #[cfg(feature = "highlight")]
+    {
+        use crate::highlight::{HighlightError, SyntaxHighlighter, SyntaxSpan};
+
+        struct MockHighlighter {
+            fail: bool,
+        }
+        impl SyntaxHighlighter for MockHighlighter {
+            fn highlight(
+                &mut self,
+                _lang: &str,
+                source: &str,
+            ) -> Result<Vec<SyntaxSpan>, HighlightError> {
+                if self.fail {
+                    return Err(HighlightError::new("boom"));
+                }
+                let kw_end = source.find(' ').unwrap_or(0) as u32;
+                Ok(vec![SyntaxSpan {
+                    start: 0,
+                    end: kw_end,
+                    capture: "keyword".into(),
+                    pattern_index: 0,
+                }])
+            }
+        }
+
+        let mut dom = VirtualDom::new_with_props(
+            |source: String| {
+                InkRenderer::default()
+                    .with_options(InkOptions::all())
+                    .with_highlighter(MockHighlighter { fail: false })
+                    .render(&source)
+            },
+            "```rust\nfn demo() {}\n```".to_owned(),
+        );
+        let mut tree = TerminalTree::default();
+        dom.rebuild(&mut tree);
+        let frame = tree.layout(50, usize::MAX);
+        let has_colored_kw = frame
+            .rows
+            .iter()
+            .flatten()
+            .any(|c| c.symbol == "f" && c.style.color.as_deref() == Some("magenta"));
+        assert!(
+            has_colored_kw,
+            "expected magenta keyword span in highlighted code"
+        );
+
+        let failing_renderer = InkRenderer::default()
+            .with_options(InkOptions::all())
+            .with_highlighter(MockHighlighter { fail: true });
+        let mut dom = VirtualDom::new_with_props(
+            |el: Element| el,
+            failing_renderer.render("```rust\nfn demo() {}\n```"),
+        );
+        let mut tree = TerminalTree::default();
+        dom.rebuild(&mut tree);
+        assert!(tree.layout(50, usize::MAX).plain().contains("fn demo() {}"));
+        let diags = failing_renderer.take_highlight_diagnostics();
+        assert_eq!(diags.len(), 1);
+        assert_eq!(diags[0].message(), "boom");
+    }
+}
+
+#[test]
+fn breaks_footnotes_definitions_math_html_and_custom() {
+    let md = "Term\n: Description\n\n---\n\n$$\nx^2 + y^2\n$$\n\nText[^1].\n\n[^1]: Footnote body.\n\n<div>raw</div>";
+    let omitted = render_plain(md, InkOptions::all(), 50);
+    assert!(omitted.contains("Term"));
+    assert!(omitted.contains("Description"));
+    assert!(omitted.contains("x^2 + y^2"));
+    assert!(omitted.contains("[1]"));
+    assert!(omitted.contains("Footnote body."));
+    assert!(!omitted.contains("<div>raw</div>"));
+
+    let with_html = render_plain(
+        md,
+        InkOptions {
+            raw_html: true,
+            ..InkOptions::all()
+        },
+        50,
+    );
+    assert!(with_html.contains("<div>raw</div>"));
+
+    struct BadgeRenderer;
+    impl RenderInkCustom<&'static str> for BadgeRenderer {
+        fn render_custom(
+            &self,
+            payload: &&'static str,
+            _children: &[Node<&'static str>],
+        ) -> Element {
+            let label = *payload;
+            rsx! {
+                row { border_style: "round",
+                    text { bold: true, color: "green", "[{label}]" }
+                }
+            }
+        }
+    }
+
+    let custom_node = Node::Custom {
+        payload: "LIVE",
+        children: Vec::new(),
+        source: SourceSpan::default(),
+    };
+    let mut dom = VirtualDom::new_with_props(
+        |node: Node<&'static str>| render_node(&node, &BadgeRenderer),
+        custom_node,
+    );
+    let mut tree = TerminalTree::default();
+    dom.rebuild(&mut tree);
+    let rendered = tree.layout(30, usize::MAX).plain();
+    assert!(
+        rendered.contains("[LIVE]"),
+        "custom node should render:\n{rendered}"
+    );
+}
+
+#[test]
+fn markdown_component_updates_reactively_in_dioxus_ink() -> io::Result<()> {
+    #[component]
+    fn InteractiveDoc() -> Element {
+        let mut page = use_signal(|| 0usize);
+        use_input(true, move |key| {
+            if key.code == KeyCode::Enter {
+                page += 1;
+            }
+        });
+        let source = if page() == 0 {
+            "# First Page\n\nPress Enter for **page two**.".to_owned()
+        } else {
+            "# Second Page\n\n- Updated item".to_owned()
+        };
+        let mut theme = InkTheme::default();
+        theme.headings[0] = Some("green".into());
+        rsx! {
+            column { border_style: "round", padding_x: 1,
+                Markdown { source, options: InkOptions::all(), theme }
+            }
+        }
+    }
+
+    let mut view = Renderer::mount(
+        VirtualDom::new(InteractiveDoc),
+        io::sink(),
+        Options {
+            columns: 44,
+            rows: 16,
+            ..Options::default()
+        },
+    )?;
+
+    let first = view.frame.plain();
+    assert!(first.contains("First Page"), "initial mount:\n{first}");
+    assert!(first.contains("page two"), "initial body:\n{first}");
+
+    view.input(Input::Key(Key::press(KeyCode::Enter)))?;
+    let second = view.frame.plain();
+    assert!(second.contains("Second Page"), "updated mount:\n{second}");
+    assert!(second.contains("• Updated item"), "updated list:\n{second}");
+
+    view.unmount()?;
+    Ok(())
+}

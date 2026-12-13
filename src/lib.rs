@@ -82,6 +82,10 @@ pub use crate::highlight::{DynamicHighlighter, Highlighter};
 pub use crate::adapter::dioxus::{
     DioxusOptions, Markdown, RenderDioxusCustom, Renderer, render_markdown, render_node,
 };
+#[cfg(feature = "dioxus-ink")]
+pub use crate::adapter::dioxus_ink::{
+    self, InkMarkdown, InkOptions, InkRenderer, InkTheme, RenderInkCustom,
+};
 #[cfg(feature = "iced")]
 pub use crate::adapter::iced::selected_text;
 #[cfg(feature = "typst")]

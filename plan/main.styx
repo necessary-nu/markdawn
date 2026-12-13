@@ -1050,6 +1050,28 @@ children (
                 }
                 deps (core)
             }
+
+            {
+                id rendering.dioxus-ink
+                title "Add native dioxus-ink terminal RSX adapter and Markdown component"
+                kind @feat
+                sealed true
+                log (
+                    {
+                        at 2026-12-13T19:25:21.70435Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Todo → Doing (nplan start)"
+                    }
+
+                    {
+                        at 2026-12-13T19:32:39.766405Z
+                        author "brendan@necessary.nu"
+                        kind @status
+                        text "Doing → Done (nplan complete)"
+                    }
+                )
+            }
         )
     }
 
