@@ -623,13 +623,33 @@ impl<R> InkRenderer<R> {
 
     fn render_math_block(&self, math: &str) -> Element {
         let trimmed = math.trim_end_matches('\n');
+        let math_fg = self.theme.inline_code_fg.as_deref().or(Some("cyan"));
+        let border_color = self.theme.code_block_border.as_deref();
+        let label_color = self.theme.code_block_label.as_deref();
+        if let Some(card_bg) = self.theme.code_block_bg.as_deref() {
+            return rsx! {
+                column {
+                    border_style: "single",
+                    border_top: false,
+                    border_right: false,
+                    border_bottom: false,
+                    border_left: true,
+                    border_color: border_color,
+                    border_background_color: card_bg,
+                    background_color: card_bg,
+                    padding_x: 1,
+                    text { color: label_color, "math" }
+                    text { color: math_fg, "{trimmed}" }
+                }
+            };
+        }
         rsx! {
             column {
                 border_style: "round",
-                border_color: self.theme.code_block_border.as_deref(),
+                border_color: border_color,
                 border_background_color: self.theme.surface_bg.as_deref(),
                 padding_x: 1,
-                text { color: "cyan", "{trimmed}" }
+                text { color: math_fg, "{trimmed}" }
             }
         }
     }
@@ -766,9 +786,12 @@ impl<R> InkRenderer<R> {
                     "{code}"
                 }
             },
-            Node::MathInline { math, .. } => rsx! {
-                text { color: "cyan", "${math}$" }
-            },
+            Node::MathInline { math, .. } => {
+                let math_fg = self.theme.inline_code_fg.as_deref().or(Some("cyan"));
+                rsx! {
+                    text { color: math_fg, "${math}$" }
+                }
+            }
             Node::SoftBreak { .. } => rsx! { " " },
             Node::HardBreak { .. } => rsx! { newline {} },
             Node::FootnoteRef { number, .. } => rsx! {
