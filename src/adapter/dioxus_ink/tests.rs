@@ -416,3 +416,62 @@ fn markdown_component_updates_reactively_in_dioxus_ink() -> io::Result<()> {
     view.unmount()?;
     Ok(())
 }
+
+#[test]
+fn theme_surface_bg_text_fg_and_task_colors() {
+    let md = "Body prose.\n\n- [x] Done\n- [ ] Todo\n\n| A |\n| - |\n| B |\n\n```rust\nlet x = 1;\n```\n\n> [!NOTE]\n> Boxed alert.";
+    let theme = InkTheme {
+        text_fg: Some("#c9cce8".into()),
+        surface_bg: Some("#14162c".into()),
+        task_checked: Some("#8fd8b1".into()),
+        task_unchecked: Some("#696d8a".into()),
+        table_border: Some("#30335c".into()),
+        code_block_border: Some("#30335c".into()),
+        ..InkTheme::default()
+    };
+
+    let mut dom = VirtualDom::new_with_props(
+        |(source, theme): (String, InkTheme)| {
+            InkRenderer::default()
+                .with_options(InkOptions::all())
+                .with_theme(theme)
+                .render(&source)
+        },
+        (md.to_owned(), theme),
+    );
+    let mut tree = TerminalTree::default();
+    dom.rebuild(&mut tree);
+    let frame = tree.layout(50, usize::MAX);
+
+    let cells: Vec<_> = frame.rows.iter().flatten().collect();
+    assert!(
+        cells
+            .iter()
+            .any(|c| c.symbol == "┌" && c.style.background.as_deref() == Some("#14162c")),
+        "table border should carry surface_bg"
+    );
+    assert!(
+        cells
+            .iter()
+            .any(|c| c.symbol == "╭" && c.style.background.as_deref() == Some("#14162c")),
+        "code block border should carry surface_bg"
+    );
+    assert!(
+        cells
+            .iter()
+            .any(|c| c.symbol == "┃" && c.style.background.as_deref() == Some("#14162c")),
+        "alert bar should carry surface_bg"
+    );
+    assert!(
+        cells
+            .iter()
+            .any(|c| c.symbol == "B" && c.style.color.as_deref() == Some("#c9cce8")),
+        "body/table text should carry text_fg"
+    );
+    assert!(
+        cells
+            .iter()
+            .any(|c| c.symbol == "x" && c.style.color.as_deref() == Some("#8fd8b1")),
+        "checked task should use task_checked"
+    );
+}

@@ -91,8 +91,14 @@ impl<R> InkRenderer<R> {
             Node::TaskItem {
                 checked, children, ..
             } => {
-                let (marker, color) = task_marker(*checked);
-                self.render_item(marker.to_owned(), Some(color), children, true, list_depth)
+                let marker = task_marker(*checked);
+                self.render_item(
+                    marker.to_owned(),
+                    self.theme.task_color(*checked),
+                    children,
+                    true,
+                    list_depth,
+                )
             }
             Node::Table {
                 alignments,
@@ -160,8 +166,9 @@ impl<R> InkRenderer<R> {
     where
         R: RenderInkCustom<Ext>,
     {
+        let fg = self.theme.text_fg.as_deref();
         rsx! {
-            text { {self.render_inlines(children)} }
+            text { color: fg, {self.render_inlines(children)} }
         }
     }
 
@@ -170,6 +177,7 @@ impl<R> InkRenderer<R> {
         R: RenderInkCustom<Ext>,
     {
         let color = self.theme.heading_color(level);
+        let bg = self.theme.surface_bg.as_deref();
         if level == 1 {
             return rsx! {
                 column {
@@ -179,6 +187,7 @@ impl<R> InkRenderer<R> {
                     border_left: false,
                     border_bottom: true,
                     border_color: color,
+                    border_background_color: bg,
                     text { bold: true, color: color, {self.render_inlines(children)} }
                 }
             };
@@ -192,6 +201,7 @@ impl<R> InkRenderer<R> {
                     border_left: false,
                     border_bottom: true,
                     border_color: color,
+                    border_background_color: bg,
                     text { bold: true, color: color, {self.render_inlines(children)} }
                 }
             };
@@ -213,6 +223,7 @@ impl<R> InkRenderer<R> {
     {
         let bar = self.theme.blockquote_bar.as_deref();
         let fg = self.theme.blockquote_fg.as_deref();
+        let bg = self.theme.surface_bg.as_deref();
         rsx! {
             row {
                 border_style: "single",
@@ -221,6 +232,7 @@ impl<R> InkRenderer<R> {
                 border_bottom: false,
                 border_left: true,
                 border_color: bar,
+                border_background_color: bg,
                 padding_left: 1,
                 column { flex_grow: 1, flex_shrink: 1, color: fg,
                     {self.render_block_stack(children, 1, list_depth)}
@@ -247,6 +259,7 @@ impl<R> InkRenderer<R> {
             AlertKind::Caution => ("✖", "Caution"),
         };
         let color = self.theme.alert_color(kind);
+        let bg = self.theme.surface_bg.as_deref();
         let title = custom_title.unwrap_or(default_title);
         rsx! {
             row {
@@ -256,6 +269,7 @@ impl<R> InkRenderer<R> {
                 border_bottom: false,
                 border_left: true,
                 border_color: color,
+                border_background_color: bg,
                 padding_left: 1,
                 column { flex_grow: 1, flex_shrink: 1, gap: 1,
                     text { bold: true, color: color, "{icon} {title}" }
@@ -302,13 +316,13 @@ impl<R> InkRenderer<R> {
                                 self.render_item(base_marker, bullet_color, body, tight, list_depth + 1)
                             }
                             Node::TaskItem { checked, children: body, .. } => {
-                                let (box_mark, box_color) = task_marker(*checked);
+                                let box_mark = task_marker(*checked);
                                 let marker = if ordered {
                                     format!("{base_marker} {box_mark}")
                                 } else {
                                     box_mark.to_owned()
                                 };
-                                self.render_item(marker, Some(box_color), body, tight, list_depth + 1)
+                                self.render_item(marker, self.theme.task_color(*checked), body, tight, list_depth + 1)
                             }
                             other => self.render_block(other, list_depth + 1),
                         }
@@ -377,11 +391,13 @@ impl<R> InkRenderer<R> {
         }
 
         let border_color = self.theme.table_border.as_deref();
+        let bg = self.theme.surface_bg.as_deref();
         rsx! {
             column {
                 align_self: "flex-start",
                 border_style: "single",
                 border_color: border_color,
+                border_background_color: bg,
                 for row in header.iter() {
                     {self.render_table_row(row, alignments, &content_widths, !rows.is_empty(), true)}
                 }
@@ -407,6 +423,7 @@ impl<R> InkRenderer<R> {
             return rsx! {};
         };
         let border_color = self.theme.table_border.as_deref();
+        let bg = self.theme.surface_bg.as_deref();
         rsx! {
             row {
                 border_style: "single",
@@ -415,6 +432,7 @@ impl<R> InkRenderer<R> {
                 border_right: false,
                 border_bottom: draw_bottom,
                 border_color: border_color,
+                border_background_color: bg,
                 for (col, &width) in content_widths.iter().enumerate() {
                     {
                         let cell = cells.get(col);
@@ -455,6 +473,8 @@ impl<R> InkRenderer<R> {
         // Width includes horizontal padding (2 cells) plus left divider when present.
         let cell_width = content_width + 2 + usize::from(has_left_border);
         let border_color = self.theme.table_border.as_deref();
+        let bg = self.theme.surface_bg.as_deref();
+        let fg = self.theme.text_fg.as_deref();
         rsx! {
             row {
                 width: cell_width,
@@ -467,7 +487,8 @@ impl<R> InkRenderer<R> {
                 border_bottom: false,
                 border_left: has_left_border,
                 border_color: border_color,
-                text { bold: header, {self.render_inlines(children)} }
+                border_background_color: bg,
+                text { bold: header, color: fg, {self.render_inlines(children)} }
             }
         }
     }
@@ -515,6 +536,7 @@ impl<R> InkRenderer<R> {
         let trimmed = literal.strip_suffix('\n').unwrap_or(literal);
         let border_color = self.theme.code_block_border.as_deref();
         let label_color = self.theme.code_block_label.as_deref();
+        let bg = self.theme.surface_bg.as_deref();
         let body = self.render_code_body(lang, trimmed);
 
         rsx! {
@@ -525,6 +547,7 @@ impl<R> InkRenderer<R> {
                 column {
                     border_style: "round",
                     border_color: border_color,
+                    border_background_color: bg,
                     padding_x: 1,
                     {body}
                 }
@@ -584,6 +607,7 @@ impl<R> InkRenderer<R> {
             column {
                 border_style: "round",
                 border_color: self.theme.code_block_border.as_deref(),
+                border_background_color: self.theme.surface_bg.as_deref(),
                 padding_x: 1,
                 text { color: "cyan", "{trimmed}" }
             }
@@ -599,6 +623,7 @@ impl<R> InkRenderer<R> {
                 border_bottom: false,
                 border_left: false,
                 border_color: self.theme.thematic_break.as_deref(),
+                border_background_color: self.theme.surface_bg.as_deref(),
             }
         }
     }
@@ -783,12 +808,8 @@ impl<R> InkRenderer<R> {
     }
 }
 
-fn task_marker(checked: bool) -> (&'static str, &'static str) {
-    if checked {
-        ("[x]", "green")
-    } else {
-        ("[ ]", "gray")
-    }
+fn task_marker(checked: bool) -> &'static str {
+    if checked { "[x]" } else { "[ ]" }
 }
 
 #[cfg(feature = "highlight")]

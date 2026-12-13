@@ -88,6 +88,8 @@ impl InkOptions {
 /// `"rgb(r,g,b)"`, or `"ansi256(n)"`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InkTheme {
+    pub text_fg: Option<Cow<'static, str>>,
+    pub surface_bg: Option<Cow<'static, str>>,
     pub headings: [Option<Cow<'static, str>>; 6],
     pub inline_code_fg: Option<Cow<'static, str>>,
     pub inline_code_bg: Option<Cow<'static, str>>,
@@ -107,12 +109,16 @@ pub struct InkTheme {
     pub alert_caution: Option<Cow<'static, str>>,
     pub table_border: Option<Cow<'static, str>>,
     pub list_bullet: Option<Cow<'static, str>>,
+    pub task_checked: Option<Cow<'static, str>>,
+    pub task_unchecked: Option<Cow<'static, str>>,
     pub thematic_break: Option<Cow<'static, str>>,
 }
 
 impl Default for InkTheme {
     fn default() -> Self {
         Self {
+            text_fg: None,
+            surface_bg: None,
             headings: [
                 Some(Cow::Borrowed("cyan")),
                 Some(Cow::Borrowed("magenta")),
@@ -139,6 +145,8 @@ impl Default for InkTheme {
             alert_caution: Some(Cow::Borrowed("red")),
             table_border: Some(Cow::Borrowed("gray")),
             list_bullet: Some(Cow::Borrowed("cyan")),
+            task_checked: Some(Cow::Borrowed("green")),
+            task_unchecked: Some(Cow::Borrowed("gray")),
             thematic_break: Some(Cow::Borrowed("gray")),
         }
     }
@@ -148,6 +156,14 @@ impl InkTheme {
     pub(crate) fn heading_color(&self, level: u8) -> Option<&str> {
         let index = usize::from(level.clamp(1, 6)) - 1;
         self.headings[index].as_deref()
+    }
+
+    pub(crate) fn task_color(&self, checked: bool) -> Option<&str> {
+        if checked {
+            self.task_checked.as_deref()
+        } else {
+            self.task_unchecked.as_deref()
+        }
     }
 
     pub(crate) fn alert_color(&self, kind: AlertKind) -> Option<&str> {
