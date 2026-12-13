@@ -539,6 +539,26 @@ impl<R> InkRenderer<R> {
         let bg = self.theme.surface_bg.as_deref();
         let body = self.render_code_body(lang, trimmed);
 
+        if let Some(card_bg) = self.theme.code_block_bg.as_deref() {
+            return rsx! {
+                column {
+                    border_style: "single",
+                    border_top: false,
+                    border_right: false,
+                    border_bottom: false,
+                    border_left: true,
+                    border_color: border_color,
+                    border_background_color: card_bg,
+                    background_color: card_bg,
+                    padding_x: 1,
+                    if let Some(lang) = lang {
+                        text { color: label_color, "{lang}" }
+                    }
+                    {body}
+                }
+            };
+        }
+
         rsx! {
             column {
                 if let Some(lang) = lang {
@@ -562,7 +582,7 @@ impl<R> InkRenderer<R> {
         if let Some(language) = lang {
             let spans = self.syntax_spans(language, source);
             if !spans.is_empty() {
-                return render_highlighted_spans(source, &spans, base_fg);
+                return render_highlighted_spans(source, &spans, &self.theme);
             }
         }
 
@@ -813,22 +833,27 @@ fn task_marker(checked: bool) -> &'static str {
 }
 
 #[cfg(feature = "highlight")]
-fn accent_color(accent: SyntaxAccent) -> &'static str {
+fn accent_color(accent: SyntaxAccent, theme: &super::InkTheme) -> Option<&str> {
     match accent {
-        SyntaxAccent::Keyword => "magenta",
-        SyntaxAccent::Function => "blue",
-        SyntaxAccent::Type => "yellow",
-        SyntaxAccent::StringLiteral => "green",
-        SyntaxAccent::Comment => "gray",
-        SyntaxAccent::Constant => "cyan",
-        SyntaxAccent::Attribute => "yellow",
-        SyntaxAccent::Escape => "cyan",
-        SyntaxAccent::Label => "red",
+        SyntaxAccent::Keyword => theme.syntax_keyword.as_deref(),
+        SyntaxAccent::Function => theme.syntax_function.as_deref(),
+        SyntaxAccent::Type => theme.syntax_type.as_deref(),
+        SyntaxAccent::StringLiteral => theme.syntax_string.as_deref(),
+        SyntaxAccent::Comment => theme.syntax_comment.as_deref(),
+        SyntaxAccent::Constant => theme.syntax_constant.as_deref(),
+        SyntaxAccent::Attribute => theme.syntax_attribute.as_deref(),
+        SyntaxAccent::Escape => theme.syntax_escape.as_deref(),
+        SyntaxAccent::Label => theme.syntax_label.as_deref(),
     }
 }
 
 #[cfg(feature = "highlight")]
-fn render_highlighted_spans(source: &str, spans: &[SyntaxSpan], base_fg: Option<&str>) -> Element {
+fn render_highlighted_spans(
+    source: &str,
+    spans: &[SyntaxSpan],
+    theme: &super::InkTheme,
+) -> Element {
+    let base_fg = theme.code_block_fg.as_deref();
     let mut boundaries: BTreeMap<usize, Vec<(bool, usize)>> = BTreeMap::new();
     boundaries.entry(0).or_default();
     boundaries.entry(source.len()).or_default();
@@ -844,7 +869,7 @@ fn render_highlighted_spans(source: &str, spans: &[SyntaxSpan], base_fg: Option<
     }
     let boundaries: Vec<_> = boundaries.into_iter().collect();
     let mut active = BTreeSet::new();
-    let mut segments: Vec<(Option<&'static str>, String)> = Vec::new();
+    let mut segments: Vec<(Option<&str>, String)> = Vec::new();
     for window in boundaries.windows(2) {
         let (start, changes) = &window[0];
         for &(added, rank) in changes {
@@ -861,7 +886,7 @@ fn render_highlighted_spans(source: &str, spans: &[SyntaxSpan], base_fg: Option<
         let accent = active
             .last()
             .and_then(|&rank| capture_accent(&spans[rank].capture))
-            .map(accent_color);
+            .and_then(|a| accent_color(a, theme));
         let slice = &source[*start..end];
         if let Some((prev_color, prev_text)) = segments.last_mut()
             && *prev_color == accent
