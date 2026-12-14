@@ -475,3 +475,66 @@ fn theme_surface_bg_text_fg_and_task_colors() {
         "checked task should use task_checked"
     );
 }
+
+#[cfg(feature = "dioxus-ink-graphics")]
+#[test]
+fn mathml_and_images_emit_sixel_and_kitty() -> io::Result<()> {
+    let md = "\
+$$
+\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx = \\sqrt{\\pi}
+$$
+
+![badge](data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2280%22%20height%3D%2240%22%3E%3Crect%20width%3D%2280%22%20height%3D%2240%22%20rx%3D%226%22%20fill%3D%22%23f2a7b8%22%2F%3E%3C%2Fsvg%3E)
+";
+    let theme = InkTheme {
+        code_block_fg: Some("#d6d9ef".into()),
+        code_block_bg: Some("#1c1e3d".into()),
+        code_block_header_bg: Some("#0d0f20".into()),
+        ..InkTheme::default()
+    };
+
+    fn view((source, theme): (String, InkTheme)) -> Element {
+        InkRenderer::default()
+            .with_options(InkOptions::all())
+            .with_theme(theme)
+            .with_graphics(true, (10, 20))
+            .render(&source)
+    }
+
+    let mut sixel_out = Vec::new();
+    let sixel_host = Renderer::mount(
+        VirtualDom::new_with_props(view, (md.to_owned(), theme.clone())),
+        &mut sixel_out,
+        Options {
+            columns: 80,
+            rows: 20,
+            interactive: true,
+            stdout_is_tty: true,
+            graphics: GraphicsProtocol::Sixel,
+            ..Options::default()
+        },
+    )?;
+    assert_eq!(sixel_host.frame.graphics.len(), 2);
+    sixel_host.unmount()?;
+    let sixel = String::from_utf8(sixel_out).unwrap();
+    assert!(sixel.contains("\x1bP0;1;0q\"1;1;"));
+
+    let mut kitty_out = Vec::new();
+    let kitty_host = Renderer::mount(
+        VirtualDom::new_with_props(view, (md.to_owned(), theme)),
+        &mut kitty_out,
+        Options {
+            columns: 80,
+            rows: 20,
+            interactive: true,
+            stdout_is_tty: true,
+            graphics: GraphicsProtocol::Kitty,
+            ..Options::default()
+        },
+    )?;
+    assert_eq!(kitty_host.frame.graphics.len(), 2);
+    kitty_host.unmount()?;
+    let kitty = String::from_utf8(kitty_out).unwrap();
+    assert!(kitty.contains("\x1b_Ga=T,f=32,"));
+    Ok(())
+}

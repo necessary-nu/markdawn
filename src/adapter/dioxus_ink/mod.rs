@@ -20,6 +20,8 @@
 //! }
 //! ```
 
+#[cfg(feature = "dioxus-ink-graphics")]
+mod graphics;
 mod render;
 #[cfg(test)]
 mod tests;
@@ -217,6 +219,10 @@ pub struct InkRenderer<R = ()> {
     pub(crate) theme: InkTheme,
     pub(crate) custom: R,
     pub(crate) code_block_rewriters: Vec<Box<dyn CodeBlockRewriter>>,
+    pub(crate) graphics_enabled: bool,
+    pub(crate) cell_px: (u16, u16),
+    pub(crate) max_graphic_cols: usize,
+    pub(crate) max_graphic_rows: usize,
     #[cfg(feature = "highlight")]
     pub(crate) highlighter: RefCell<Option<Box<dyn SyntaxHighlighter>>>,
     #[cfg(feature = "highlight")]
@@ -236,6 +242,10 @@ impl<R> InkRenderer<R> {
             theme: InkTheme::default(),
             custom,
             code_block_rewriters: Vec::new(),
+            graphics_enabled: false,
+            cell_px: (10, 20),
+            max_graphic_cols: 84,
+            max_graphic_rows: 14,
             #[cfg(feature = "highlight")]
             highlighter: RefCell::new(None),
             #[cfg(feature = "highlight")]
@@ -250,6 +260,20 @@ impl<R> InkRenderer<R> {
 
     pub fn with_theme(mut self, theme: InkTheme) -> Self {
         self.theme = theme;
+        self
+    }
+
+    /// Enable inline raster graphics (Sixel / Kitty) for MathML display blocks and images.
+    pub fn with_graphics(mut self, enabled: bool, cell_px: (u16, u16)) -> Self {
+        self.graphics_enabled = enabled;
+        self.cell_px = cell_px;
+        self
+    }
+
+    /// Override maximum terminal cell dimensions `(max_cols, max_rows)` for rendered graphics.
+    pub fn with_graphic_bounds(mut self, max_cols: usize, max_rows: usize) -> Self {
+        self.max_graphic_cols = max_cols.max(8);
+        self.max_graphic_rows = max_rows.max(2);
         self
     }
 
@@ -319,9 +343,12 @@ pub fn Markdown(
     #[props(default)] options: InkOptions,
     #[props(default)] theme: InkTheme,
 ) -> Element {
+    let proto = use_graphics_protocol();
+    let cell_px = use_cell_size();
     InkRenderer::default()
         .with_options(options)
         .with_theme(theme)
+        .with_graphics(proto != GraphicsProtocol::None, cell_px)
         .render(&source)
 }
 

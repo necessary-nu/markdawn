@@ -166,10 +166,76 @@ impl<R> InkRenderer<R> {
     where
         R: RenderInkCustom<Ext>,
     {
+        #[cfg(feature = "dioxus-ink-graphics")]
+        if self.graphics_enabled
+            && let [
+                Node::Image {
+                    destination, alt, ..
+                },
+            ] = children
+            && let Some(card) = self.render_image_card(destination, alt)
+        {
+            return card;
+        }
         let fg = self.theme.text_fg.as_deref();
         rsx! {
             text { color: fg, {self.render_inlines(children)} }
         }
+    }
+
+    #[cfg(feature = "dioxus-ink-graphics")]
+    fn render_image_card(&self, destination: &str, alt: &str) -> Option<Element> {
+        let card_bg = self
+            .theme
+            .code_block_bg
+            .as_deref()
+            .or(self.theme.surface_bg.as_deref());
+        let header_bg = self.theme.code_block_header_bg.as_deref().or(card_bg);
+        let border_color = self.theme.code_block_border.as_deref();
+        let label_color = self.theme.code_block_label.as_deref();
+        let bg_rgb = super::graphics::parse_hex_rgb(card_bg);
+        let (img, cols, rows) = super::graphics::render_image_graphic(
+            destination,
+            bg_rgb,
+            self.cell_px,
+            self.max_graphic_cols,
+            self.max_graphic_rows,
+        )?;
+        let title = if alt.is_empty() {
+            "image".to_owned()
+        } else {
+            format!("image · {alt}")
+        };
+        Some(rsx! {
+            column { width: "100%",
+                row {
+                    width: "100%",
+                    border_style: "single",
+                    border_top: false,
+                    border_right: false,
+                    border_bottom: false,
+                    border_left: true,
+                    border_color: border_color,
+                    border_background_color: header_bg,
+                    background_color: header_bg,
+                    padding_x: 1,
+                    text { color: label_color, bold: true, "{title}" }
+                }
+                column {
+                    width: "100%",
+                    border_style: "single",
+                    border_top: false,
+                    border_right: false,
+                    border_bottom: false,
+                    border_left: true,
+                    border_color: border_color,
+                    border_background_color: card_bg,
+                    background_color: card_bg,
+                    padding_x: 1,
+                    row { width: cols, height: rows, graphic: img, background_color: card_bg }
+                }
+            }
+        })
     }
 
     fn render_heading<Ext>(&self, level: u8, children: &[Node<Ext>]) -> Element
@@ -646,6 +712,63 @@ impl<R> InkRenderer<R> {
         let math_fg = self.theme.inline_code_fg.as_deref().or(Some("cyan"));
         let border_color = self.theme.code_block_border.as_deref();
         let label_color = self.theme.code_block_label.as_deref();
+
+        #[cfg(feature = "dioxus-ink-graphics")]
+        if self.graphics_enabled {
+            let card_bg = self
+                .theme
+                .code_block_bg
+                .as_deref()
+                .or(self.theme.surface_bg.as_deref());
+            let header_bg = self.theme.code_block_header_bg.as_deref().or(card_bg);
+            let svg_fg = self
+                .theme
+                .code_block_fg
+                .as_deref()
+                .or(self.theme.text_fg.as_deref())
+                .filter(|c| c.starts_with('#'))
+                .unwrap_or("#f1f2f8");
+            let bg_rgb = super::graphics::parse_hex_rgb(card_bg);
+            if let Some((img, cols, rows)) = super::graphics::render_math_graphic(
+                trimmed,
+                svg_fg,
+                bg_rgb,
+                self.cell_px,
+                self.max_graphic_cols,
+            ) {
+                return rsx! {
+                    column { width: "100%",
+                        row {
+                            width: "100%",
+                            border_style: "single",
+                            border_top: false,
+                            border_right: false,
+                            border_bottom: false,
+                            border_left: true,
+                            border_color: border_color,
+                            border_background_color: header_bg,
+                            background_color: header_bg,
+                            padding_x: 1,
+                            text { color: label_color, bold: true, "math" }
+                        }
+                        column {
+                            width: "100%",
+                            border_style: "single",
+                            border_top: false,
+                            border_right: false,
+                            border_bottom: false,
+                            border_left: true,
+                            border_color: border_color,
+                            border_background_color: card_bg,
+                            background_color: card_bg,
+                            padding_x: 1,
+                            row { width: cols, height: rows, graphic: img, background_color: card_bg }
+                        }
+                    }
+                };
+            }
+        }
+
         if let Some(card_bg) = self.theme.code_block_bg.as_deref() {
             let header_bg = self
                 .theme

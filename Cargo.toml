@@ -39,6 +39,7 @@ license = "Apache-2.0 OR MIT"
 default = ["highlight-all-languages"]
 dioxus = ["dep:dioxus"]
 dioxus-ink = ["dep:dioxus-ink", "dep:unicode-width"]
+dioxus-ink-graphics = ["dioxus-ink", "dep:resvg", "dep:image"]
 # The highlighting machinery with an empty language set. Hosts that
 # acquire grammars at runtime from plugin libraries — Swift, Android —
 # want exactly this and must not pay for parsers they never link.
@@ -86,7 +87,9 @@ ntreesitter-highlight = { git = "https://github.com/necessary-nu/ntreesitter", r
 ntreesitter-catalog = { git = "https://github.com/necessary-nu/ntreesitter", rev = "4cb2eaffb2569b3f881fa95659cf2852c164520c", optional = true, default-features = false }
 base64 = "0.23"
 dioxus = { git = "https://github.com/necessary-nu/dioxus", rev = "a7e08e3bb3baef67f42d3e75d06dfd3a486f3353", optional = true, default-features = false, features = ["lib"] }
-dioxus-ink = { git = "https://github.com/necessary-nu/dioxus-ink", rev = "9dc869e7b6b871b462e9967dc8d1bb5107cdd09c", optional = true }
+dioxus-ink = { git = "https://github.com/necessary-nu/dioxus-ink", rev = "ae6301fa58d6fc73670620aa9de5525e122b0c63", optional = true }
+resvg = { version = "0.47", optional = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"], optional = true }
 entities = "1.0"
 indexmap = "2"
 mathml-core = { git = "https://github.com/necessary-nu/mathml-rs", rev = "8044b028a57b748867c29e5f4ce56ed0a039bbc8" }
