@@ -178,6 +178,17 @@ impl<R> InkRenderer<R> {
             return card;
         }
         let fg = self.theme.text_fg.as_deref();
+        #[cfg(feature = "dioxus-ink-graphics")]
+        if self.has_inline_graphic(children) {
+            return self.render_inline_graphic_flow(
+                children,
+                super::inline_gfx::InlineStyle {
+                    color: fg,
+                    ..Default::default()
+                },
+                "flex-start",
+            );
+        }
         rsx! {
             text { color: fg, {self.render_inlines(children)} }
         }
@@ -449,6 +460,13 @@ impl<R> InkRenderer<R> {
             if let Node::TableRow { cells, .. } = row {
                 for (index, cell) in cells.iter().enumerate() {
                     if let Node::TableCell { children, .. } = cell {
+                        #[cfg(feature = "dioxus-ink-graphics")]
+                        let w = if self.graphics_enabled {
+                            self.inlines_graphic_width(children)
+                        } else {
+                            inlines_plain_width(children)
+                        };
+                        #[cfg(not(feature = "dioxus-ink-graphics"))]
                         let w = inlines_plain_width(children);
                         content_widths[index] = content_widths[index].max(w);
                     }
@@ -541,12 +559,33 @@ impl<R> InkRenderer<R> {
         let border_color = self.theme.table_border.as_deref();
         let bg = self.theme.surface_bg.as_deref();
         let fg = self.theme.text_fg.as_deref();
+        #[cfg(feature = "dioxus-ink-graphics")]
+        let body = if self.has_inline_graphic(children) {
+            self.render_inline_graphic_flow(
+                children,
+                super::inline_gfx::InlineStyle {
+                    color: fg,
+                    bold: header,
+                    ..Default::default()
+                },
+                justify,
+            )
+        } else {
+            rsx! {
+                text { bold: header, color: fg, {self.render_inlines(children)} }
+            }
+        };
+        #[cfg(not(feature = "dioxus-ink-graphics"))]
+        let body = rsx! {
+            text { bold: header, color: fg, {self.render_inlines(children)} }
+        };
         rsx! {
             row {
                 width: cell_width,
                 flex_shrink: 1,
                 padding_x: 1,
                 justify_content: justify,
+                align_items: "center",
                 border_style: "single",
                 border_top: false,
                 border_right: false,
@@ -554,7 +593,7 @@ impl<R> InkRenderer<R> {
                 border_left: has_left_border,
                 border_color: border_color,
                 border_background_color: bg,
-                text { bold: header, color: fg, {self.render_inlines(children)} }
+                {body}
             }
         }
     }

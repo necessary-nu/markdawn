@@ -538,3 +538,72 @@ $$
     assert!(kitty.contains("\x1b_Ga=T,f=32,"));
     Ok(())
 }
+
+#[cfg(feature = "dioxus-ink-graphics")]
+#[test]
+fn inline_math_and_images_flow_in_prose_tables() -> io::Result<()> {
+    let md = "\
+Complexity is $O(n \\log n)$ with budget $\\sum_{i=1}^n w_i \\le C$ and icon ![dot](data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2216%22%3E%3Crect%20width%3D%2224%22%20height%3D%2216%22%20rx%3D%224%22%20fill%3D%22%238fd8b1%22%2F%3E%3C%2Fsvg%3E) inline.
+
+| Stage | Cost |
+| :--- | ---: |
+| Parse | $O(k)$ |
+| Flush | $O(1)$ |
+";
+    let theme = InkTheme {
+        text_fg: Some("#d6d9ef".into()),
+        surface_bg: Some("#14162c".into()),
+        ..InkTheme::default()
+    };
+
+    fn view((source, theme): (String, InkTheme)) -> Element {
+        InkRenderer::default()
+            .with_options(InkOptions::all())
+            .with_theme(theme)
+            .with_graphics(true, (10, 20))
+            .render(&source)
+    }
+
+    let mut sixel_out = Vec::new();
+    let sixel_host = Renderer::mount(
+        VirtualDom::new_with_props(view, (md.to_owned(), theme.clone())),
+        &mut sixel_out,
+        Options {
+            columns: 80,
+            rows: 16,
+            interactive: true,
+            stdout_is_tty: true,
+            graphics: GraphicsProtocol::Sixel,
+            ..Options::default()
+        },
+    )?;
+    assert_eq!(sixel_host.frame.graphics.len(), 5);
+    assert!(sixel_host.frame.graphics.iter().all(|g| g.rows == 1));
+    let plain = sixel_host.frame.plain();
+    assert!(plain.contains("Complexity is"));
+    assert!(plain.contains("inline."));
+    assert!(plain.contains("Parse"));
+    assert!(plain.contains("Flush"));
+    sixel_host.unmount()?;
+    let sixel = String::from_utf8(sixel_out).unwrap();
+    assert!(sixel.matches("\x1bP0;1;0q\"1;1;").count() >= 5);
+
+    let mut kitty_out = Vec::new();
+    let kitty_host = Renderer::mount(
+        VirtualDom::new_with_props(view, (md.to_owned(), theme)),
+        &mut kitty_out,
+        Options {
+            columns: 80,
+            rows: 16,
+            interactive: true,
+            stdout_is_tty: true,
+            graphics: GraphicsProtocol::Kitty,
+            ..Options::default()
+        },
+    )?;
+    assert_eq!(kitty_host.frame.graphics.len(), 5);
+    kitty_host.unmount()?;
+    let kitty = String::from_utf8(kitty_out).unwrap();
+    assert!(kitty.matches("\x1b_Ga=T,f=32,").count() >= 5);
+    Ok(())
+}

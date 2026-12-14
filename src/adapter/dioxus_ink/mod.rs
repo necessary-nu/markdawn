@@ -22,6 +22,8 @@
 
 #[cfg(feature = "dioxus-ink-graphics")]
 mod graphics;
+#[cfg(feature = "dioxus-ink-graphics")]
+mod inline_gfx;
 mod render;
 #[cfg(test)]
 mod tests;
