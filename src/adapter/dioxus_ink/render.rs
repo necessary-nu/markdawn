@@ -540,21 +540,41 @@ impl<R> InkRenderer<R> {
         let body = self.render_code_body(lang, trimmed);
 
         if let Some(card_bg) = self.theme.code_block_bg.as_deref() {
+            let header_bg = self
+                .theme
+                .code_block_header_bg
+                .as_deref()
+                .unwrap_or(card_bg);
             return rsx! {
-                column {
-                    border_style: "single",
-                    border_top: false,
-                    border_right: false,
-                    border_bottom: false,
-                    border_left: true,
-                    border_color: border_color,
-                    border_background_color: card_bg,
-                    background_color: card_bg,
-                    padding_x: 1,
+                column { width: "100%",
                     if let Some(lang) = lang {
-                        text { color: label_color, "{lang}" }
+                        row {
+                            width: "100%",
+                            border_style: "single",
+                            border_top: false,
+                            border_right: false,
+                            border_bottom: false,
+                            border_left: true,
+                            border_color: border_color,
+                            border_background_color: header_bg,
+                            background_color: header_bg,
+                            padding_x: 1,
+                            text { color: label_color, bold: true, "{lang}" }
+                        }
                     }
-                    {body}
+                    column {
+                        width: "100%",
+                        border_style: "single",
+                        border_top: false,
+                        border_right: false,
+                        border_bottom: false,
+                        border_left: true,
+                        border_color: border_color,
+                        border_background_color: card_bg,
+                        background_color: card_bg,
+                        padding_x: 1,
+                        {body}
+                    }
                 }
             };
         }
@@ -627,19 +647,39 @@ impl<R> InkRenderer<R> {
         let border_color = self.theme.code_block_border.as_deref();
         let label_color = self.theme.code_block_label.as_deref();
         if let Some(card_bg) = self.theme.code_block_bg.as_deref() {
+            let header_bg = self
+                .theme
+                .code_block_header_bg
+                .as_deref()
+                .unwrap_or(card_bg);
             return rsx! {
-                column {
-                    border_style: "single",
-                    border_top: false,
-                    border_right: false,
-                    border_bottom: false,
-                    border_left: true,
-                    border_color: border_color,
-                    border_background_color: card_bg,
-                    background_color: card_bg,
-                    padding_x: 1,
-                    text { color: label_color, "math" }
-                    text { color: math_fg, "{trimmed}" }
+                column { width: "100%",
+                    row {
+                        width: "100%",
+                        border_style: "single",
+                        border_top: false,
+                        border_right: false,
+                        border_bottom: false,
+                        border_left: true,
+                        border_color: border_color,
+                        border_background_color: header_bg,
+                        background_color: header_bg,
+                        padding_x: 1,
+                        text { color: label_color, bold: true, "math" }
+                    }
+                    column {
+                        width: "100%",
+                        border_style: "single",
+                        border_top: false,
+                        border_right: false,
+                        border_bottom: false,
+                        border_left: true,
+                        border_color: border_color,
+                        border_background_color: card_bg,
+                        background_color: card_bg,
+                        padding_x: 1,
+                        text { color: math_fg, "{trimmed}" }
+                    }
                 }
             };
         }
@@ -892,7 +932,7 @@ fn render_highlighted_spans(
     }
     let boundaries: Vec<_> = boundaries.into_iter().collect();
     let mut active = BTreeSet::new();
-    let mut segments: Vec<(Option<&str>, String)> = Vec::new();
+    let mut segments: Vec<(Option<&str>, bool, String)> = Vec::new();
     for window in boundaries.windows(2) {
         let (start, changes) = &window[0];
         for &(added, rank) in changes {
@@ -906,25 +946,27 @@ fn render_highlighted_spans(
         if *start == end {
             continue;
         }
-        let accent = active
+        let accent_kind = active
             .last()
-            .and_then(|&rank| capture_accent(&spans[rank].capture))
-            .and_then(|a| accent_color(a, theme));
+            .and_then(|&rank| capture_accent(&spans[rank].capture));
+        let color = accent_kind.and_then(|a| accent_color(a, theme));
+        let italic = matches!(accent_kind, Some(SyntaxAccent::Comment));
         let slice = &source[*start..end];
-        if let Some((prev_color, prev_text)) = segments.last_mut()
-            && *prev_color == accent
+        if let Some((prev_color, prev_italic, prev_text)) = segments.last_mut()
+            && *prev_color == color
+            && *prev_italic == italic
         {
             prev_text.push_str(slice);
         } else {
-            segments.push((accent, slice.to_owned()));
+            segments.push((color, italic, slice.to_owned()));
         }
     }
 
     rsx! {
         text { color: base_fg,
-            for (color, slice) in segments {
-                if let Some(color) = color {
-                    text { color: color, "{slice}" }
+            for (color, italic, slice) in segments {
+                if color.is_some() || italic {
+                    text { color: color, italic: italic, "{slice}" }
                 } else {
                     "{slice}"
                 }
