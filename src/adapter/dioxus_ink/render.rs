@@ -474,11 +474,16 @@ impl<R> InkRenderer<R> {
             }
         }
 
+        if let Some(max_w) = self.max_width {
+            fit_table_widths(&mut content_widths, max_w);
+        }
+
         let border_color = self.theme.table_border.as_deref();
         let bg = self.theme.surface_bg.as_deref();
         rsx! {
             column {
                 align_self: "flex-start",
+                max_width: "100%",
                 border_style: "single",
                 border_color: border_color,
                 border_background_color: bg,
@@ -572,20 +577,20 @@ impl<R> InkRenderer<R> {
             )
         } else {
             rsx! {
-                text { bold: header, color: fg, {self.render_inlines(children)} }
+                text { bold: header, color: fg, wrap: "wrap", {self.render_inlines(children)} }
             }
         };
         #[cfg(not(feature = "dioxus-ink-graphics"))]
         let body = rsx! {
-            text { bold: header, color: fg, {self.render_inlines(children)} }
+            text { bold: header, color: fg, wrap: "wrap", {self.render_inlines(children)} }
         };
         rsx! {
-            row {
+            column {
                 width: cell_width,
-                flex_shrink: 1,
+                flex_shrink: 0,
                 padding_x: 1,
-                justify_content: justify,
-                align_items: "center",
+                align_items: justify,
+                justify_content: "flex-start",
                 border_style: "single",
                 border_top: false,
                 border_right: false,
@@ -1223,5 +1228,26 @@ fn collect_plain_text<Ext>(node: &Node<Ext>, out: &mut String) {
             }
         }
         Node::ThematicBreak { .. } | Node::Html { .. } => {}
+    }
+}
+
+fn fit_table_widths(content_widths: &mut [usize], max_table_width: usize) {
+    let col_count = content_widths.len();
+    if col_count == 0 {
+        return;
+    }
+    let chrome = 3 * col_count + 1;
+    let budget = max_table_width.saturating_sub(chrome).max(col_count);
+    let mut total: usize = content_widths.iter().sum();
+    while total > budget {
+        let Some((widest_idx, &widest)) = content_widths.iter().enumerate().max_by_key(|&(_, w)| w)
+        else {
+            break;
+        };
+        if widest <= 1 {
+            break;
+        }
+        content_widths[widest_idx] -= 1;
+        total -= 1;
     }
 }

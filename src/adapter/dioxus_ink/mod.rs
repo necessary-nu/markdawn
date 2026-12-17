@@ -225,6 +225,7 @@ pub struct InkRenderer<R = ()> {
     pub(crate) cell_px: (u16, u16),
     pub(crate) max_graphic_cols: usize,
     pub(crate) max_graphic_rows: usize,
+    pub(crate) max_width: Option<usize>,
     #[cfg(feature = "highlight")]
     pub(crate) highlighter: RefCell<Option<Box<dyn SyntaxHighlighter>>>,
     #[cfg(feature = "highlight")]
@@ -248,6 +249,7 @@ impl<R> InkRenderer<R> {
             cell_px: (10, 20),
             max_graphic_cols: 84,
             max_graphic_rows: 14,
+            max_width: None,
             #[cfg(feature = "highlight")]
             highlighter: RefCell::new(None),
             #[cfg(feature = "highlight")]
@@ -269,6 +271,13 @@ impl<R> InkRenderer<R> {
     pub fn with_graphics(mut self, enabled: bool, cell_px: (u16, u16)) -> Self {
         self.graphics_enabled = enabled;
         self.cell_px = cell_px;
+        self
+    }
+
+    /// Constrain block layouts such as GFM tables to `max_width` terminal cells
+    /// so wide columns wrap cleanly instead of clipping at the viewport edge.
+    pub fn with_max_width(mut self, max_width: usize) -> Self {
+        self.max_width = (max_width > 0).then_some(max_width);
         self
     }
 

@@ -607,3 +607,53 @@ Complexity is $O(n \\log n)$ with budget $\\sum_{i=1}^n w_i \\le C$ and icon ![d
     assert!(kitty.matches("\x1b_Ga=T,f=32,").count() >= 5);
     Ok(())
 }
+
+#[test]
+fn wide_table_wraps_inside_max_width() {
+    let md = concat!(
+        "| Node | Kind | Pass | What |\n",
+        "|---|---|---|---|\n",
+        "| `ttl-wiring-untested` | test | P1 | The 1s interval + notify wiring is the layer that panicked; only the pure `expire_stale_status` logic is tested. A smoke test driving `start_live_session` against a fake would cover the real seam. |\n",
+        "| `notify-load-bearing` | fix | P2 | TTL expiry now depends on every worker status write being followed by `notify_one`; a missed notify means a stale notice that never visually clears. |\n",
+    );
+
+    fn view(source: String) -> Element {
+        InkRenderer::default()
+            .with_options(InkOptions::all())
+            .with_max_width(88)
+            .render(&source)
+    }
+
+    let mut dom = VirtualDom::new_with_props(view, md.to_owned());
+    let mut tree = TerminalTree::default();
+    dom.rebuild(&mut tree);
+    let frame = tree.layout(90, usize::MAX);
+    let plain = frame.plain();
+    assert!(
+        plain.contains("┌") && plain.contains("┐"),
+        "missing top corners:\n{plain}"
+    );
+    assert!(
+        plain.contains("└") && plain.contains("┘"),
+        "missing bottom corners:\n{plain}"
+    );
+    assert!(
+        plain.contains("the real seam."),
+        "wide cell clipped:\n{plain}"
+    );
+    assert!(
+        plain.contains("never visually") && plain.contains("clears."),
+        "second wide cell clipped:\n{plain}"
+    );
+    assert!(
+        plain.contains("ttl-wiring-untested"),
+        "short col damaged:\n{plain}"
+    );
+    assert!(plain.contains("P1"), "narrow col missing:\n{plain}");
+    for line in plain.lines().filter(|l| !l.trim().is_empty()) {
+        assert!(
+            line.ends_with('│') || line.ends_with('┐') || line.ends_with('┘'),
+            "every table row must close its right border cleanly:\n{plain}"
+        );
+    }
+}
