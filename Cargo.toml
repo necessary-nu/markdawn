@@ -84,7 +84,7 @@ ntreesitter-highlight = { git = "https://github.com/necessary-nu/ntreesitter", r
 # feature silently link every parser.
 ntreesitter-catalog = { git = "https://github.com/necessary-nu/ntreesitter", rev = "4cb2eaffb2569b3f881fa95659cf2852c164520c", optional = true, default-features = false }
 base64 = "0.23"
-dioxus = { git = "https://github.com/necessary-nu/dioxus", rev = "84b90ddc80d29534979f25ea982140c33f369316", optional = true, default-features = false, features = ["lib"] }
+dioxus = { git = "https://github.com/necessary-nu/dioxus", rev = "a6e20352a8af55dc85dfb429ac428f7405020a46", optional = true, default-features = false, features = ["lib"] }
 entities = "1.0"
 indexmap = "2"
 mathml-core = { git = "https://github.com/necessary-nu/mathml-rs", rev = "8044b028a57b748867c29e5f4ce56ed0a039bbc8" }
@@ -132,7 +132,7 @@ citationberg = { git = "https://github.com/typst/citationberg", rev = "06a591e2f
 wayland-scanner = { git = "https://github.com/Smithay/wayland-rs", rev = "d07c4f91f28b42e5a485823ffd9d8d5a210b1053" }
 
 [dev-dependencies]
-dioxus-ssr = { git = "https://github.com/necessary-nu/dioxus", rev = "84b90ddc80d29534979f25ea982140c33f369316" }
+dioxus-ssr = { git = "https://github.com/necessary-nu/dioxus", rev = "a6e20352a8af55dc85dfb429ac428f7405020a46" }
 serde_json = "1"
 
 [[example]]
